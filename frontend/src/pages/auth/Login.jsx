@@ -8,12 +8,6 @@ import useInput from "../../hooks/useInput";
 import { baseInputClass } from "../../components/FormFields";
 import { btn } from "../../components/ui";
 
-// Seed data accounts (see backend/seed.js) so visitors can try the app.
-const DEMO_ACCOUNTS = [
-  { role: "Recruiter", email: "rahul.kapoor@recruit.com", password: "Seeded@123" },
-  { role: "Candidate", email: "priya.sharma@gmail.com", password: "Seeded@123" },
-];
-
 const errCls = "border-rose-400 focus:border-rose-500 focus:ring-rose-100";
 
 export const AuthShell = ({ title, children, footer }) => (
@@ -68,12 +62,6 @@ const Login = () => {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const fillDemo = (account) => {
-    email.setValue(account.email);
-    password.setValue(account.password);
-    setErrors({});
   };
 
   return (
@@ -135,20 +123,6 @@ const Login = () => {
           {submitting ? "Signing in…" : "Sign in"}
         </button>
       </form>
-
-      <div className="mt-6 border-t border-gray-100 pt-5">
-        <p className="mb-2 text-xs text-gray-500">Try a demo account</p>
-        <div className="grid grid-cols-2 gap-2">
-          {DEMO_ACCOUNTS.map((acc) => (
-            <button key={acc.email} type="button" onClick={() => fillDemo(acc)} className={`${btn.secondary} h-8 text-xs`}>
-              {acc.role} demo
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-gray-400">
-          Password: <span className="font-mono">Seeded@123</span>
-        </p>
-      </div>
     </AuthShell>
   );
 };
