@@ -22,12 +22,7 @@ RecruitFlow brings the whole hiring process into one place. Recruiters find cand
 
 ## Try it
 
-Open the **[live demo](https://recruitflow-app.onrender.com)** and sign in with a demo account:
-
-| Role | Email | Password |
-|---|---|---|
-| Recruiter | `rahul.kapoor@recruit.com` | `Seeded@123` |
-| Candidate | `priya.sharma@gmail.com` | `Seeded@123` |
+Open the **[live demo](https://recruitflow-app.onrender.com)**.
 
 > Free hosting: the first load can take up to a minute if the site has been idle.
 
