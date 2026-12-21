@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Send } from "lucide-react";
+import { CheckCircle2, Clock3, Send, XCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
@@ -12,6 +12,7 @@ import Toolbar from "../components/Toolbar";
 import EmptyState from "../components/EmptyState";
 import LoadingState from "../components/LoadingState";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 import StatusBadge from "../components/StatusBadge";
 import Avatar from "../components/Avatar";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -127,7 +128,22 @@ const Applications = () => {
 
   return (
     <section className="space-y-5">
-      <PageHeader title={role === "user" ? "My applications" : "Applications"} />
+      <PageHeader
+        icon={Send}
+        title={role === "user" ? "My applications" : "Applications"}
+        description={
+          role === "user"
+            ? "Track every job you've applied for."
+            : "Review candidates applying to companies."
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard title="Total" value={counts.all} icon={Send} tone="orange" subtitle="All applications" onClick={() => setTab("all")} />
+        <StatCard title="Pending" value={counts.pending} icon={Clock3} tone="amber" subtitle={role === "user" ? "Awaiting review" : "Need a decision"} onClick={() => setTab("pending")} />
+        <StatCard title="Accepted" value={counts.accepted} icon={CheckCircle2} tone="green" subtitle="Led to a hire" onClick={() => setTab("accepted")} />
+        <StatCard title="Rejected" value={counts.rejected} icon={XCircle} tone="red" subtitle="Not selected" onClick={() => setTab("rejected")} />
+      </div>
 
       <Tabs
         value={tab}
@@ -176,8 +192,28 @@ const Applications = () => {
             ) : null
           }
         >
-          <div className="mb-4">
-            <StatusBadge status={sel.status} />
+          <div className="mb-5 flex items-center gap-3 rounded-xl bg-gray-50 p-3.5">
+            {role === "user" ? (
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 text-white">
+                <Send className="h-5 w-5" />
+              </div>
+            ) : (
+              <Avatar name={sel.applicant?.name || "?"} size="lg" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-gray-900">
+                {role === "user" ? sel.company?.name || "—" : sel.applicant?.name || "—"}
+              </p>
+              <p className="truncate text-sm text-gray-500">
+                {role === "user" ? sel.jobTitle : sel.applicant?.email || sel.jobTitle}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <StatusBadge status={sel.status} />
+                {role !== "user" && sel.applicant ? (
+                  <StatusBadge status={sel.applicant.isCurrentlyHired ? "hired" : "available"} />
+                ) : null}
+              </div>
+            </div>
           </div>
 
           {applicantEmployed && sel.status === "pending" && (

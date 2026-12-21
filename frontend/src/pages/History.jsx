@@ -1,5 +1,6 @@
 import React from "react";
 import { useSearchParams } from "react-router-dom";
+import { History as HistoryIcon } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import Tabs from "../components/Tabs";
 import HiringHistory from "./HiringHistory";
@@ -12,7 +13,11 @@ const History = () => {
 
   return (
     <section className="space-y-5">
-      <PageHeader title="History" />
+      <PageHeader
+        icon={HistoryIcon}
+        title="History"
+        description="Every hire, resignation and termination on record."
+      />
       <Tabs
         items={[
           { key: "hires", label: "Hires" },

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Building2, Pencil, Plus } from "lucide-react";
+import { Ban, Briefcase, Building2, CheckCircle2, Pencil, Plus, Sparkles, UserCheck, Users as UsersIcon } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
@@ -14,6 +14,7 @@ import { InputField, TextAreaField, Field, textAreaClass } from "../components/F
 import EmptyState from "../components/EmptyState";
 import LoadingState from "../components/LoadingState";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 import StatusBadge from "../components/StatusBadge";
 import Avatar from "../components/Avatar";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -94,6 +95,9 @@ const Companies = () => {
       all: companies.length,
       active: companies.filter((c) => c.isActive).length,
       inactive: companies.filter((c) => !c.isActive).length,
+      employees: companies.reduce((n, c) => n + (c.employees?.length || 0), 0),
+      recruiters: companies.reduce((n, c) => n + (c.recruiters?.length || 0), 0),
+      hiring: companies.filter((c) => c.isActive && (c.recruiters?.length || 0) > 0).length,
     }),
     [companies],
   );
@@ -311,7 +315,9 @@ const Companies = () => {
   return (
     <section className="space-y-5">
       <PageHeader
+        icon={Building2}
         title="Companies"
+        description={isAdmin ? "Companies on the platform and their teams." : "Browse companies and apply for a role."}
         actions={
           isAdmin ? (
             <button onClick={openCreate} className={btn.primary}>
@@ -321,6 +327,30 @@ const Companies = () => {
           ) : null
         }
       />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {isAdmin ? (
+          <>
+            <StatCard title="Companies" value={counts.all} icon={Building2} tone="orange" subtitle="Registered" onClick={() => setTab("all")} />
+            <StatCard title="Active" value={counts.active} icon={CheckCircle2} tone="green" subtitle="Visible to candidates" onClick={() => setTab("active")} />
+            <StatCard title="Inactive" value={counts.inactive} icon={Ban} tone="red" subtitle="Hidden" onClick={() => setTab("inactive")} />
+            <StatCard title="Employees" value={counts.employees} icon={UsersIcon} tone="blue" subtitle="Placed so far" />
+          </>
+        ) : (
+          <>
+            <StatCard title="Companies" value={counts.all} icon={Building2} tone="orange" subtitle="You can apply to" />
+            <StatCard title="Hiring now" value={counts.hiring} icon={Sparkles} tone="violet" subtitle="Have recruiters" />
+            <StatCard title="Recruiters" value={counts.recruiters} icon={UsersIcon} tone="blue" subtitle="Across companies" />
+            <StatCard
+              title="Your status"
+              value={isHired ? "Employed" : "Open"}
+              icon={isHired ? Briefcase : UserCheck}
+              tone={isHired ? "blue" : "green"}
+              subtitle={isHired ? hiredCompany?.name || "Currently hired" : "Ready to apply"}
+            />
+          </>
+        )}
+      </div>
 
       {role === "user" && isHired && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3">
@@ -410,11 +440,22 @@ const Companies = () => {
             ) : null
           }
         >
-          {isAdmin && (
-            <div className="mb-4">
-              <StatusBadge status={selected.isActive ? "active" : "inactive"} />
+          <div className="mb-5 flex items-center gap-3 rounded-xl bg-gray-50 p-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 text-white">
+              <Building2 className="h-5 w-5" />
             </div>
-          )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-gray-900">{selected.name}</p>
+              <p className="truncate text-sm text-gray-500">
+                {selected.recruiters?.length || 0} recruiter{(selected.recruiters?.length || 0) !== 1 ? "s" : ""}
+                {role !== "user" ? ` · ${selected.employees?.length || 0} employee${(selected.employees?.length || 0) !== 1 ? "s" : ""}` : ""}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <StatusBadge status={selected.isActive ? "active" : "inactive"} />
+                {role === "user" && hiredCompanyId === String(selected._id) ? <StatusBadge status="hired" label="Your employer" /> : null}
+              </div>
+            </div>
+          </div>
 
           <dl className="divide-y divide-gray-100">
             <DetailRow label="Recruiters">{selected.recruiters?.length || 0}</DetailRow>

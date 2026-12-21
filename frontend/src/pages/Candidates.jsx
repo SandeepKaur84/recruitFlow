@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Send, UserSearch } from "lucide-react";
+import { Briefcase, Send, Sparkles, UserCheck, UserSearch } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
@@ -14,6 +14,7 @@ import { InputField, TextAreaField } from "../components/FormFields";
 import EmptyState from "../components/EmptyState";
 import LoadingState from "../components/LoadingState";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 import StatusBadge from "../components/StatusBadge";
 import Avatar from "../components/Avatar";
 import { btn, chip, formatDate } from "../components/ui";
@@ -56,7 +57,16 @@ const Candidates = () => {
 
   const counts = useMemo(() => {
     const hired = candidates.filter((c) => c.isCurrentlyHired).length;
-    return { all: candidates.length, available: candidates.length - hired, hired };
+    const freq = {};
+    candidates.forEach((c) => (c.skills || []).forEach((sk) => (freq[sk] = (freq[sk] || 0) + 1)));
+    const top = Object.entries(freq).sort((a, b) => b[1] - a[1])[0];
+    return {
+      all: candidates.length,
+      available: candidates.length - hired,
+      hired,
+      topSkill: top ? top[0] : "—",
+      topSkillCount: top ? top[1] : 0,
+    };
   }, [candidates]);
 
   const visible = useMemo(() => {
@@ -178,7 +188,18 @@ const Candidates = () => {
 
   return (
     <section className="space-y-5">
-      <PageHeader title="Candidates" />
+      <PageHeader
+        icon={UserSearch}
+        title="Candidates"
+        description={isRecruiter ? "Find people to hire and send them requests." : "Everyone looking for or holding a job."}
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard title="Candidates" value={counts.all} icon={UserSearch} tone="orange" subtitle="On the platform" onClick={() => setTab("all")} />
+        <StatCard title="Open to work" value={counts.available} icon={UserCheck} tone="green" subtitle="Available now" onClick={() => setTab("available")} />
+        <StatCard title="Employed" value={counts.hired} icon={Briefcase} tone="blue" subtitle="Currently hired" onClick={() => setTab("hired")} />
+        <StatCard title="Top skill" value={counts.topSkill} icon={Sparkles} tone="violet" subtitle={counts.topSkillCount ? `${counts.topSkillCount} candidates` : "No skills yet"} />
+      </div>
 
       <Tabs
         value={tab}
@@ -205,8 +226,7 @@ const Candidates = () => {
 
       {sel && (
         <Drawer
-          title={sel.name}
-          subtitle={sel.email}
+          title="Candidate details"
           onClose={() => setSelected(null)}
           footer={
             isRecruiter ? (
@@ -221,8 +241,16 @@ const Candidates = () => {
             ) : null
           }
         >
-          <div className="mb-4">
-            <StatusBadge status={sel.isCurrentlyHired ? "hired" : "available"} />
+          <div className="mb-5 flex items-center gap-3 rounded-xl bg-gray-50 p-3.5">
+            <Avatar name={sel.name || "?"} size="lg" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-gray-900">{sel.name}</p>
+              <p className="truncate text-sm text-gray-500">{sel.email}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <StatusBadge status={sel.isCurrentlyHired ? "hired" : "available"} />
+                <span className={chip}>{sel.skills?.length || 0} skills</span>
+              </div>
+            </div>
           </div>
 
           <dl className="divide-y divide-gray-100">

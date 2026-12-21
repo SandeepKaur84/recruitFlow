@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { BriefcaseBusiness, Plus } from "lucide-react";
+import { BriefcaseBusiness, CheckCircle2, Clock3, Plus, XCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
@@ -14,12 +14,18 @@ import { Field, InputField, TextAreaField, baseInputClass } from "../components/
 import EmptyState from "../components/EmptyState";
 import LoadingState from "../components/LoadingState";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 import StatusBadge from "../components/StatusBadge";
 import Avatar from "../components/Avatar";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { btn, chip, formatDate, timeAgo } from "../components/ui";
 
 const TITLE = { user: "Job offers", recruiter: "Sent requests", admin: "Requests" };
+const DESCRIPTION = {
+  user: "Recruiters who want to hire you.",
+  recruiter: "Job requests you've sent to candidates.",
+  admin: "Every recruitment request across the platform.",
+};
 
 const Requests = () => {
   const { role, user, refreshUser } = useAuth();
@@ -171,7 +177,9 @@ const Requests = () => {
   return (
     <section className="space-y-5">
       <PageHeader
+        icon={BriefcaseBusiness}
         title={TITLE[role] || "Requests"}
+        description={DESCRIPTION[role]}
         actions={
           role === "recruiter" ? (
             <button onClick={() => { resetForm(); setShowSendModal(true); }} className={btn.primary}>
@@ -181,6 +189,13 @@ const Requests = () => {
           ) : null
         }
       />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard title="Total" value={counts.all} icon={BriefcaseBusiness} tone="orange" subtitle={role === "user" ? "Offers received" : "Requests sent"} onClick={() => setTab("all")} />
+        <StatCard title="Pending" value={counts.pending} icon={Clock3} tone="amber" subtitle={role === "user" ? "Waiting for you" : "Awaiting reply"} onClick={() => setTab("pending")} />
+        <StatCard title="Accepted" value={counts.accepted} icon={CheckCircle2} tone="green" subtitle="Became hires" onClick={() => setTab("accepted")} />
+        <StatCard title="Rejected" value={counts.rejected} icon={XCircle} tone="red" subtitle="Declined" onClick={() => setTab("rejected")} />
+      </div>
 
       <Tabs
         value={tab}
@@ -236,8 +251,18 @@ const Requests = () => {
             ) : null
           }
         >
-          <div className="mb-4">
-            <StatusBadge status={sel.status} />
+          <div className="mb-5 flex items-center gap-3 rounded-xl bg-gray-50 p-3.5">
+            <Avatar name={otherParty(sel)?.name || "?"} size="lg" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-gray-900">{otherParty(sel)?.name || "—"}</p>
+              <p className="truncate text-sm text-gray-500">
+                {role === "user" ? "Recruiter" : "Candidate"}
+                {otherParty(sel)?.email ? ` · ${otherParty(sel).email}` : ""}
+              </p>
+              <div className="mt-1.5">
+                <StatusBadge status={sel.status} />
+              </div>
+            </div>
           </div>
 
           {blockedByJob && (

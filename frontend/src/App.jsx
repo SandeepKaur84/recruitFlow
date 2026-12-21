@@ -19,6 +19,7 @@ import { useAuth } from "./contexts/AuthContext";
 import Avatar from "./components/Avatar";
 import ConfirmDialog from "./components/ConfirmDialog";
 import ProfileModal from "./components/ProfileModal";
+import StatusBadge from "./components/StatusBadge";
 
 // Auth & Public
 import Landing from "./pages/Landing";
@@ -58,21 +59,21 @@ const PublicRoute = ({ children }) => {
 
 // Flat, short navigation. Labels speak each role's language.
 const NAV_ITEMS = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutGrid, roles: ["admin", "recruiter", "user"], label: { user: "Home" } },
-  { name: "Users", href: "/users", icon: Shield, roles: ["admin"] },
-  { name: "Companies", href: "/companies", icon: Building2, roles: ["admin", "user"] },
-  { name: "Candidates", href: "/candidates", icon: UserSearch, roles: ["admin", "recruiter"] },
-  { name: "Requests", href: "/requests", icon: BriefcaseBusiness, roles: ["admin", "recruiter", "user"], label: { user: "Job offers" } },
-  { name: "Applications", href: "/applications", icon: Send, roles: ["admin", "recruiter", "user"] },
-  { name: "History", href: "/history", icon: History, roles: ["admin", "recruiter", "user"] },
+  { section: "Overview", name: "Dashboard", href: "/dashboard", icon: LayoutGrid, roles: ["admin", "recruiter", "user"], label: { user: "Home" } },
+  { section: "Recruiting", name: "Candidates", href: "/candidates", icon: UserSearch, roles: ["admin", "recruiter"] },
+  { section: "Recruiting", name: "Companies", href: "/companies", icon: Building2, roles: ["admin", "user"] },
+  { section: "Recruiting", name: "Requests", href: "/requests", icon: BriefcaseBusiness, roles: ["admin", "recruiter", "user"], label: { user: "Job offers" } },
+  { section: "Recruiting", name: "Applications", href: "/applications", icon: Send, roles: ["admin", "recruiter", "user"] },
+  { section: "Records", name: "History", href: "/history", icon: History, roles: ["admin", "recruiter", "user"] },
+  { section: "Admin", name: "Users", href: "/users", icon: Shield, roles: ["admin"] },
 ];
 
 const Brand = () => (
   <Link to="/dashboard" className="flex items-center gap-2">
-    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-orange-400 to-orange-600 text-white">
+    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-sm shadow-orange-200">
       <BriefcaseBusiness className="h-4 w-4" />
     </div>
-    <span className="text-[15px] font-semibold tracking-tight text-gray-900">
+    <span className="text-base font-semibold tracking-tight text-gray-900">
       Recruit<span className="text-orange-500">Flow</span>
     </span>
   </Link>
@@ -99,6 +100,11 @@ const Layout = ({ children }) => {
     [role],
   );
   const current = items.find((i) => pathname.startsWith(i.href));
+  const sections = useMemo(() => {
+    const map = new Map();
+    items.forEach((i) => map.set(i.section, [...(map.get(i.section) || []), i]));
+    return [...map.entries()];
+  }, [items]);
 
   useEffect(() => setSidebarOpen(false), [pathname]);
   useEffect(() => {
@@ -110,24 +116,34 @@ const Layout = ({ children }) => {
       <div className="flex h-14 items-center px-4">
         <Brand />
       </div>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-2" aria-label="Main navigation">
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = current?.href === item.href;
-          return (
-            <Link
-              key={item.href}
-              to={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition ${
-                active ? "bg-white font-medium text-gray-900 shadow-sm ring-1 ring-gray-200" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-              }`}
-            >
-              <Icon className={`h-4 w-4 ${active ? "text-orange-500" : "text-gray-400"}`} />
-              {item.name}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-3" aria-label="Main navigation">
+        {sections.map(([section, links]) => (
+          <div key={section}>
+            <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{section}</p>
+            <div className="space-y-0.5">
+              {links.map((item) => {
+                const Icon = item.icon;
+                const active = current?.href === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition ${
+                      active
+                        ? "bg-orange-50 font-semibold text-orange-700"
+                        : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                    }`}
+                  >
+                    {active && <span className="absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-orange-500" />}
+                    <Icon className={`h-4 w-4 transition ${active ? "text-orange-500" : "text-gray-400 group-hover:text-gray-600"}`} />
+                    {item.name}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
       <div className="border-t border-gray-200 p-2">
         <div className="flex items-center gap-1">
@@ -137,10 +153,10 @@ const Layout = ({ children }) => {
             title="My profile"
             className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-2 text-left transition hover:bg-gray-100"
           >
-            <Avatar name={user?.name || "User"} size="sm" />
+            <Avatar name={user?.name || "User"} />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-gray-900">{user?.name || "User"}</p>
-              <p className="truncate text-xs text-gray-500">{ROLE_NAME[role]}</p>
+              <StatusBadge status={role} label={ROLE_NAME[role]} className="mt-0.5" />
             </div>
           </button>
           <button
@@ -178,7 +194,7 @@ const Layout = ({ children }) => {
         <Sidebar />
       </aside>
 
-      <div className="md:grid md:grid-cols-[232px_minmax(0,1fr)]">
+      <div className="md:grid md:grid-cols-[248px_minmax(0,1fr)]">
         <aside className="hidden md:block">
           <div className="sticky top-0 h-screen border-r border-gray-200 bg-gray-50">
             <Sidebar />

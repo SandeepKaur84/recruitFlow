@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Plus, Users as UsersIcon } from "lucide-react";
+import { Ban, Plus, Shield, Sparkles, UserRound, Users as UsersIcon } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
@@ -14,6 +14,7 @@ import { InputField, SelectField } from "../components/FormFields";
 import EmptyState from "../components/EmptyState";
 import LoadingState from "../components/LoadingState";
 import PageHeader from "../components/PageHeader";
+import StatCard from "../components/StatCard";
 import StatusBadge from "../components/StatusBadge";
 import Avatar from "../components/Avatar";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -52,6 +53,7 @@ const Users = () => {
       admin: users.filter((u) => u.role === "admin").length,
       recruiter: users.filter((u) => u.role === "recruiter").length,
       user: users.filter((u) => u.role === "user").length,
+      inactive: users.filter((u) => !u.isActive).length,
     }),
     [users],
   );
@@ -194,7 +196,9 @@ const Users = () => {
   return (
     <section className="space-y-5">
       <PageHeader
+        icon={Shield}
         title="Users"
+        description="Manage accounts, roles and access."
         actions={
           <button onClick={openCreateRecruiter} className={btn.primary}>
             <Plus className="h-4 w-4" />
@@ -202,6 +206,20 @@ const Users = () => {
           </button>
         }
       />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          title="Total users"
+          value={counts.all}
+          icon={UsersIcon}
+          tone="orange"
+          subtitle={`${counts.admin} admin${counts.admin !== 1 ? "s" : ""}`}
+          onClick={() => { setTab("all"); setStatus(""); }}
+        />
+        <StatCard title="Recruiters" value={counts.recruiter} icon={Sparkles} tone="blue" subtitle="Hiring for companies" onClick={() => setTab("recruiter")} />
+        <StatCard title="Candidates" value={counts.user} icon={UserRound} tone="green" subtitle="Job seekers" onClick={() => setTab("user")} />
+        <StatCard title="Inactive" value={counts.inactive} icon={Ban} tone="red" subtitle="Can't sign in" onClick={() => { setTab("all"); setStatus("inactive"); }} />
+      </div>
 
       <Tabs
         value={tab}
@@ -240,8 +258,7 @@ const Users = () => {
 
       {sel && (
         <Drawer
-          title={sel.name}
-          subtitle={sel.email}
+          title="User details"
           onClose={() => setSelectedId(null)}
           footer={
             isSelf(sel) ? (
@@ -257,10 +274,17 @@ const Users = () => {
             )
           }
         >
-          <div className="mb-4 flex flex-wrap gap-1.5">
-            <StatusBadge status={sel.role} />
-            <StatusBadge status={sel.isActive ? "active" : "inactive"} />
-            {sel.role === "user" && <StatusBadge status={sel.isCurrentlyHired ? "hired" : "available"} />}
+          <div className="mb-5 flex items-center gap-3 rounded-xl bg-gray-50 p-3.5">
+            <Avatar name={sel.name || "?"} size="lg" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-gray-900">{sel.name}</p>
+              <p className="truncate text-sm text-gray-500">{sel.email}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <StatusBadge status={sel.role} />
+                <StatusBadge status={sel.isActive ? "active" : "inactive"} />
+                {sel.role === "user" && <StatusBadge status={sel.isCurrentlyHired ? "hired" : "available"} />}
+              </div>
+            </div>
           </div>
 
           <dl className="divide-y divide-gray-100">

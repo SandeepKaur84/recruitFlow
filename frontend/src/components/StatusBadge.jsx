@@ -1,32 +1,33 @@
 import React from "react";
+import { Ban, Briefcase, CheckCircle2, Clock3, LogOut, ShieldCheck, Sparkles, UserCheck, UserRound, XCircle } from "lucide-react";
 
-// Minimal status pill: colored dot + label. One place for every status in the app.
+// One place for every status in the app: label, colors, icon.
 const STATUS = {
-  pending: ["Pending", "bg-amber-50 text-amber-700", "bg-amber-500"],
-  accepted: ["Accepted", "bg-emerald-50 text-emerald-700", "bg-emerald-500"],
-  rejected: ["Rejected", "bg-rose-50 text-rose-700", "bg-rose-500"],
-  active: ["Active", "bg-emerald-50 text-emerald-700", "bg-emerald-500"],
-  inactive: ["Inactive", "bg-gray-100 text-gray-600", "bg-gray-400"],
-  hired: ["Employed", "bg-sky-50 text-sky-700", "bg-sky-500"],
-  available: ["Open to work", "bg-emerald-50 text-emerald-700", "bg-emerald-500"],
-  resigned: ["Resigned", "bg-amber-50 text-amber-700", "bg-amber-500"],
-  fired: ["Terminated", "bg-rose-50 text-rose-700", "bg-rose-500"],
-  admin: ["Admin", "bg-violet-50 text-violet-700", "bg-violet-500"],
-  recruiter: ["Recruiter", "bg-sky-50 text-sky-700", "bg-sky-500"],
-  user: ["Candidate", "bg-orange-50 text-orange-700", "bg-orange-500"],
+  pending: ["Pending", "bg-amber-50 text-amber-700 ring-amber-200", Clock3],
+  accepted: ["Accepted", "bg-emerald-50 text-emerald-700 ring-emerald-200", CheckCircle2],
+  rejected: ["Rejected", "bg-rose-50 text-rose-700 ring-rose-200", XCircle],
+  active: ["Active", "bg-emerald-50 text-emerald-700 ring-emerald-200", CheckCircle2],
+  inactive: ["Inactive", "bg-gray-100 text-gray-600 ring-gray-200", Ban],
+  hired: ["Employed", "bg-sky-50 text-sky-700 ring-sky-200", Briefcase],
+  available: ["Open to work", "bg-emerald-50 text-emerald-700 ring-emerald-200", UserCheck],
+  resigned: ["Resigned", "bg-amber-50 text-amber-700 ring-amber-200", LogOut],
+  fired: ["Terminated", "bg-rose-50 text-rose-700 ring-rose-200", XCircle],
+  admin: ["Admin", "bg-violet-50 text-violet-700 ring-violet-200", ShieldCheck],
+  recruiter: ["Recruiter", "bg-sky-50 text-sky-700 ring-sky-200", Sparkles],
+  user: ["Candidate", "bg-orange-50 text-orange-700 ring-orange-200", UserRound],
 };
 
 const StatusBadge = ({ status, label, className = "" }) => {
-  const [text, cls, dot] = STATUS[String(status ?? "").toLowerCase()] || [
+  const [text, cls, Icon] = STATUS[String(status ?? "").toLowerCase()] || [
     status || "Unknown",
-    "bg-gray-100 text-gray-600",
-    "bg-gray-400",
+    "bg-gray-100 text-gray-600 ring-gray-200",
+    null,
   ];
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${cls} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${cls} ${className}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden="true" />
+      {Icon ? <Icon className="h-3 w-3" aria-hidden="true" /> : null}
       {label || text}
     </span>
   );
