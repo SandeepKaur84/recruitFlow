@@ -1,10 +1,10 @@
 import React, { useId } from "react";
 
 export const baseInputClass =
-  "h-11 w-full rounded-lg border border-gray-300 bg-white px-3.5 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:ring-4 focus:ring-orange-100 disabled:bg-gray-50 disabled:text-gray-500";
+  "h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-gray-400 focus:ring-2 focus:ring-gray-100 disabled:bg-gray-50 disabled:text-gray-500";
 
 export const textAreaClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:ring-4 focus:ring-orange-100";
+  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-gray-400 focus:ring-2 focus:ring-gray-100";
 
 const errorInputClass = "border-rose-400 focus:border-rose-500 focus:ring-rose-100";
 

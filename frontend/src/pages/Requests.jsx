@@ -1,22 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  BriefcaseBusiness,
-  Building2,
-  CalendarDays,
-  CheckCircle2,
-  Info,
-  MessageSquareQuote,
-  RefreshCw,
-  Send,
-  XCircle,
-} from "lucide-react";
+import { BriefcaseBusiness, Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
 import useInput from "../hooks/useInput";
 import useSearchFilter from "../hooks/useSearchFilter";
 import Modal from "../components/Modal";
-import SearchFilterBar from "../components/SearchFilterBar";
+import Drawer, { DetailRow } from "../components/Drawer";
+import DataTable, { PersonCell } from "../components/DataTable";
+import Tabs from "../components/Tabs";
+import Toolbar from "../components/Toolbar";
 import { Field, InputField, TextAreaField, baseInputClass } from "../components/FormFields";
 import EmptyState from "../components/EmptyState";
 import LoadingState from "../components/LoadingState";
@@ -24,222 +17,55 @@ import PageHeader from "../components/PageHeader";
 import StatusBadge from "../components/StatusBadge";
 import Avatar from "../components/Avatar";
 import ConfirmDialog from "../components/ConfirmDialog";
-import { btn, cardHover, chip, formatDate, metaLabel, timeAgo } from "../components/ui";
+import { btn, chip, formatDate, timeAgo } from "../components/ui";
 
-const STATUS_TABS = [
-  { key: "all", label: "All" },
-  { key: "pending", label: "Pending" },
-  { key: "accepted", label: "Accepted" },
-  { key: "rejected", label: "Rejected" },
-];
-
-const HEADER = {
-  user: {
-    title: "Job Offers",
-    description: "Recruiters who want to hire you. Accept an offer to join the company, or decline it.",
-  },
-  recruiter: {
-    title: "Sent Requests",
-    description: "Recruitment requests you have sent to candidates, and whether they have answered.",
-  },
-  admin: {
-    title: "All Requests",
-    description: "Every recruitment request sent by recruiters across the platform.",
-  },
-};
-
-const MetaRow = ({ icon, label, children }) => {
-  const Icon = icon;
-  return (
-  <div className="flex items-start gap-2.5">
-    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
-    <div className="min-w-0">
-      <p className={metaLabel}>{label}</p>
-      <div className="truncate text-sm font-medium text-gray-900">{children}</div>
-    </div>
-  </div>
-  );
-};
-
-const PersonRow = ({ label, person }) => (
-  <div className="flex items-center gap-3">
-    <Avatar name={person?.name || "?"} size="sm" />
-    <div className="min-w-0">
-      <p className={metaLabel}>{label}</p>
-      <p className="truncate text-sm font-medium text-gray-900">{person?.name || "—"}</p>
-      {person?.email ? <p className="truncate text-xs text-gray-500">{person.email}</p> : null}
-    </div>
-  </div>
-);
-
-const RequestCard = ({ req, role, isHired, onRespond }) => {
-  const canRespond = role === "user" && req.status === "pending" && !isHired;
-  const isHiredBlock = role === "user" && req.status === "pending" && isHired;
-
-  return (
-    <article className={`${cardHover} flex flex-col p-5`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold text-gray-900">{req.jobTitle}</h3>
-          {req.company?.name && (
-            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-gray-600">
-              <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-              {req.company.name}
-            </p>
-          )}
-        </div>
-        <StatusBadge status={req.status} />
-      </div>
-
-      <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4">
-        {role !== "user" && req.candidate && <PersonRow label="Candidate" person={req.candidate} />}
-        {role !== "recruiter" && req.recruiter && <PersonRow label="Recruiter" person={req.recruiter} />}
-        <MetaRow icon={CalendarDays} label="Sent">
-          {formatDate(req.createdAt)}
-          {req.createdAt ? <span className="ml-1 font-normal text-gray-500">· {timeAgo(req.createdAt)}</span> : null}
-        </MetaRow>
-        {req.respondedAt && (
-          <MetaRow icon={CheckCircle2} label="Answered">
-            {formatDate(req.respondedAt)}
-          </MetaRow>
-        )}
-      </div>
-
-      {req.requiredSkills?.length > 0 && (
-        <div className="mt-4">
-          <p className={metaLabel}>Required skills</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {req.requiredSkills.map((s) => (
-              <span key={s} className={chip}>
-                {s}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {req.message && (
-        <div className="mt-4 rounded-lg bg-gray-50 p-3">
-          <p className={`${metaLabel} flex items-center gap-1.5`}>
-            <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
-            Message from recruiter
-          </p>
-          <p className="mt-1 text-sm leading-relaxed text-gray-700">{req.message}</p>
-        </div>
-      )}
-
-      <div className="flex-1" />
-
-      {canRespond && (
-        <div className="mt-5 flex gap-2 border-t border-gray-100 pt-4">
-          <button onClick={() => onRespond(req, "accepted")} className={`${btn.success} flex-1`}>
-            <CheckCircle2 className="h-4 w-4" />
-            Accept offer
-          </button>
-          <button onClick={() => onRespond(req, "rejected")} className={`${btn.dangerOutline} flex-1`}>
-            <XCircle className="h-4 w-4" />
-            Decline
-          </button>
-        </div>
-      )}
-      {isHiredBlock && (
-        <div className="mt-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p>
-            You are currently employed. To answer this offer, first resign from your current job in{" "}
-            <span className="font-semibold">Employment History</span>.
-          </p>
-        </div>
-      )}
-    </article>
-  );
-};
+const TITLE = { user: "Job offers", recruiter: "Sent requests", admin: "Requests" };
 
 const Requests = () => {
-  const { role, user } = useAuth();
+  const { role, user, refreshUser } = useAuth();
   const [requests, setRequests] = useState([]);
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [tab, setTab] = useState("all");
+  const [selected, setSelected] = useState(null);
+  const [confirm, setConfirm] = useState(null); // { req, status }
+  const [responding, setResponding] = useState(false);
   const [showSendModal, setShowSendModal] = useState(false);
   const [sending, setSending] = useState(false);
   const [formErrors, setFormErrors] = useState({});
-  const [statusTab, setStatusTab] = useState("all");
-  const [confirm, setConfirm] = useState(null); // { req, status }
-  const [responding, setResponding] = useState(false);
 
   const candidateId = useInput("");
   const jobTitle = useInput("");
   const skillsInput = useInput("");
   const message = useInput("");
 
-  const filterConfig = useMemo(() => {
-    if (role === "admin") {
-      return [
-        {
-          key: "status",
-          label: "Status",
-          type: "select",
-          options: ["pending", "accepted", "rejected"],
-        },
-      ];
-    }
-    return [];
-  }, [role]);
-
-  const {
-    searchQuery,
-    setSearchQuery,
-    activeFilters,
-    setFilter,
-    clearFilters,
-    filteredData,
-    resultCount,
-    hasActiveFilters,
-  } = useSearchFilter(requests, {
-    searchKeys: [
-      "candidate.name",
-      "candidate.email",
-      "recruiter.name",
-      "company.name",
-      "jobTitle",
-    ],
-    filters: filterConfig,
+  const { searchQuery, setSearchQuery, filteredData } = useSearchFilter(requests, {
+    searchKeys: ["candidate.name", "candidate.email", "recruiter.name", "company.name", "jobTitle"],
+    filters: [],
   });
 
-  // Non-admins get simple status tabs instead of a dropdown filter.
-  const showTabs = role !== "admin";
   const counts = useMemo(() => {
     const c = { all: requests.length, pending: 0, accepted: 0, rejected: 0 };
-    requests.forEach((r) => {
-      if (c[r.status] !== undefined) c[r.status] += 1;
-    });
+    requests.forEach((r) => c[r.status] !== undefined && (c[r.status] += 1));
     return c;
   }, [requests]);
 
   const visible = useMemo(
-    () =>
-      showTabs && statusTab !== "all"
-        ? filteredData.filter((r) => r.status === statusTab)
-        : filteredData,
-    [filteredData, showTabs, statusTab],
+    () => (tab === "all" ? filteredData : filteredData.filter((r) => r.status === tab)),
+    [filteredData, tab],
   );
 
   const fetchRequests = async (silent = false) => {
     try {
-      if (silent) setRefreshing(true);
-      else setLoading(true);
-      let endpoint;
-      if (role === "admin") endpoint = "/requests";
-      else if (role === "recruiter") endpoint = "/requests/sent/me";
-      else if (role === "user") endpoint = "/requests/received/me";
+      if (!silent) setLoading(true);
+      const endpoint =
+        role === "admin" ? "/requests" : role === "recruiter" ? "/requests/sent/me" : "/requests/received/me";
       const res = await api.get(endpoint);
       setRequests(res?.data?.requests || []);
     } catch (err) {
       toast.error(err?.response?.data?.message || "Failed to fetch requests.");
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
@@ -255,6 +81,7 @@ const Requests = () => {
   useEffect(() => {
     fetchRequests();
     if (role === "recruiter") fetchCandidates();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
   const resetForm = () => {
@@ -265,28 +92,19 @@ const Requests = () => {
     setFormErrors({});
   };
 
-  const validateSend = () => {
-    const next = {};
-    if (!candidateId.value.trim())
-      next.candidateId = "Candidate ID is required.";
-    if (!jobTitle.value.trim()) next.jobTitle = "Job title is required.";
-    setFormErrors(next);
-    return Object.keys(next).length === 0;
-  };
-
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!validateSend()) return;
+    const next = {};
+    if (!candidateId.value.trim()) next.candidateId = "Choose a candidate.";
+    if (!jobTitle.value.trim()) next.jobTitle = "Job title is required.";
+    setFormErrors(next);
+    if (Object.keys(next).length) return;
     try {
       setSending(true);
-      const skills = skillsInput.value
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
       await api.post("/requests", {
         candidateId: candidateId.value.trim(),
         jobTitle: jobTitle.value.trim(),
-        requiredSkills: skills,
+        requiredSkills: skillsInput.value.split(",").map((s) => s.trim()).filter(Boolean),
         message: message.value.trim(),
       });
       toast.success("Request sent.");
@@ -300,159 +118,172 @@ const Requests = () => {
     }
   };
 
-  const handleRespond = async (requestId, status) => {
-    try {
-      await api.patch(`/requests/${requestId}/respond`, { status });
-      toast.success(`Request ${status}.`);
-      fetchRequests(true);
-    } catch (err) {
-      toast.error(err?.response?.data?.message || "Failed to respond.");
-    }
-  };
-
   const confirmRespond = async () => {
     if (!confirm) return;
     setResponding(true);
-    await handleRespond(confirm.req._id, confirm.status);
-    setResponding(false);
-    setConfirm(null);
+    try {
+      await api.patch(`/requests/${confirm.req._id}/respond`, { status: confirm.status });
+      toast.success(confirm.status === "accepted" ? "Offer accepted." : "Offer declined.");
+      setSelected(null);
+      fetchRequests(true);
+      if (confirm.status === "accepted") refreshUser?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to respond.");
+    } finally {
+      setResponding(false);
+      setConfirm(null);
+    }
   };
 
-  const header = HEADER[role] || HEADER.admin;
+  const otherParty = (r) => (role === "user" ? r.recruiter : r.candidate);
+
+  const columns = [
+    {
+      key: "who",
+      header: role === "user" ? "Role" : "Candidate",
+      render: (r) =>
+        role === "user" ? (
+          <PersonCell name={r.jobTitle} sub={r.company?.name} />
+        ) : (
+          <PersonCell avatar={<Avatar name={r.candidate?.name || "?"} size="sm" />} name={r.candidate?.name} sub={r.jobTitle} />
+        ),
+    },
+    role === "user"
+      ? { key: "from", header: "From", hideOnMobile: true, render: (r) => <span className="text-gray-700">{r.recruiter?.name || "—"}</span> }
+      : { key: "company", header: "Company", hideOnMobile: true, render: (r) => <span className="text-gray-700">{r.company?.name || "—"}</span> },
+    ...(role === "admin"
+      ? [{ key: "recruiter", header: "Recruiter", hideOnMobile: true, render: (r) => <span className="text-gray-700">{r.recruiter?.name || "—"}</span> }]
+      : []),
+    { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
+    {
+      key: "date",
+      header: "Sent",
+      className: "whitespace-nowrap",
+      render: (r) => <span className="text-xs text-gray-500" title={formatDate(r.createdAt)}>{timeAgo(r.createdAt)}</span>,
+    },
+  ];
+
+  const sel = selected;
+  const canRespond = sel && role === "user" && sel.status === "pending" && !user?.isCurrentlyHired;
+  const blockedByJob = sel && role === "user" && sel.status === "pending" && user?.isCurrentlyHired;
   const availableCandidates = candidates.filter((c) => !c.isCurrentlyHired);
 
-  const emptyCopy =
-    requests.length === 0
-      ? role === "user"
-        ? { title: "No job offers yet", description: "When a recruiter sends you a request, it will appear here. Keep your skills up to date so recruiters can find you." }
-        : role === "recruiter"
-          ? { title: "You haven't sent any requests", description: "Find a candidate and send them a recruitment request to get started." }
-          : { title: "No requests yet", description: "Requests sent by recruiters will appear here." }
-      : { title: "No matching requests", description: "Try a different search or status." };
-
   return (
-    <section className="space-y-6 pb-10">
+    <section className="space-y-5">
       <PageHeader
-        icon={BriefcaseBusiness}
-        title={header.title}
-        description={header.description}
+        title={TITLE[role] || "Requests"}
         actions={
-          <>
-            <button
-              onClick={() => fetchRequests(true)}
-              disabled={refreshing}
-              className={btn.secondary}
-            >
-              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-              Refresh
+          role === "recruiter" ? (
+            <button onClick={() => { resetForm(); setShowSendModal(true); }} className={btn.primary}>
+              <Plus className="h-4 w-4" />
+              New request
             </button>
-            {role === "recruiter" && (
-              <button
-                onClick={() => {
-                  resetForm();
-                  setShowSendModal(true);
-                }}
-                className={btn.primary}
-              >
-                <Send className="h-4 w-4" />
-                New request
-              </button>
-            )}
-          </>
+          ) : null
         }
       />
 
-      {showTabs && !loading && (
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">
-          {STATUS_TABS.map((t) => {
-            const active = statusTab === t.key;
-            return (
-              <button
-                key={t.key}
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStatusTab(t.key)}
-                className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
-                  active
-                    ? "bg-gray-900 text-white"
-                    : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-                }`}
-              >
-                {t.label}
-                <span
-                  className={`rounded-full px-1.5 text-xs font-semibold ${
-                    active ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"
-                  }`}
-                >
-                  {counts[t.key]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <SearchFilterBar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        filters={filterConfig}
-        activeFilters={activeFilters}
-        onFilterChange={setFilter}
-        onClearFilters={clearFilters}
-        resultCount={showTabs ? visible.length : resultCount}
-        hasActiveFilters={hasActiveFilters}
-        searchPlaceholder={
-          role === "user"
-            ? "Search by job title, company or recruiter…"
-            : "Search by candidate, job title or company…"
-        }
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: "all", label: "All", count: counts.all },
+          { key: "pending", label: "Pending", count: counts.pending },
+          { key: "accepted", label: "Accepted", count: counts.accepted },
+          { key: "rejected", label: "Rejected", count: counts.rejected },
+        ]}
       />
+
+      <Toolbar search={searchQuery} onSearch={setSearchQuery} placeholder="Search requests" />
 
       {loading ? (
-        <LoadingState text="Loading requests…" />
-      ) : visible.length === 0 ? (
-        <EmptyState
-          icon={BriefcaseBusiness}
-          title={emptyCopy.title}
-          description={emptyCopy.description}
-          action={
-            role === "recruiter" && requests.length === 0 ? (
-              <button
-                onClick={() => {
-                  resetForm();
-                  setShowSendModal(true);
-                }}
-                className={btn.primary}
-              >
-                <Send className="h-4 w-4" />
-                Send your first request
-              </button>
-            ) : null
+        <LoadingState />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={visible}
+          onRowClick={setSelected}
+          empty={
+            <EmptyState
+              icon={BriefcaseBusiness}
+              title={requests.length ? "No matches" : role === "user" ? "No job offers yet" : "No requests yet"}
+              action={
+                role === "recruiter" && !requests.length ? (
+                  <button onClick={() => setShowSendModal(true)} className={btn.secondary}>
+                    <Plus className="h-4 w-4" /> New request
+                  </button>
+                ) : null
+              }
+            />
           }
         />
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {visible.map((req) => (
-            <RequestCard
-              key={req._id}
-              req={req}
-              role={role}
-              isHired={!!user?.isCurrentlyHired}
-              onRespond={(r, status) => setConfirm({ req: r, status })}
-            />
-          ))}
-        </div>
+      )}
+
+      {sel && (
+        <Drawer
+          title={sel.jobTitle}
+          subtitle={sel.company?.name}
+          onClose={() => setSelected(null)}
+          footer={
+            canRespond ? (
+              <div className="flex gap-2">
+                <button onClick={() => setConfirm({ req: sel, status: "rejected" })} className={`${btn.secondary} flex-1`}>
+                  Decline
+                </button>
+                <button onClick={() => setConfirm({ req: sel, status: "accepted" })} className={`${btn.success} flex-1`}>
+                  Accept offer
+                </button>
+              </div>
+            ) : null
+          }
+        >
+          <div className="mb-4">
+            <StatusBadge status={sel.status} />
+          </div>
+
+          {blockedByJob && (
+            <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+              You're currently employed. Resign from your job before accepting a new offer.
+            </p>
+          )}
+
+          <dl className="divide-y divide-gray-100">
+            {role !== "user" && <DetailRow label="Candidate">{sel.candidate?.name}</DetailRow>}
+            {role !== "recruiter" && <DetailRow label="Recruiter">{sel.recruiter?.name}</DetailRow>}
+            <DetailRow label="Company">{sel.company?.name}</DetailRow>
+            <DetailRow label="Sent">{formatDate(sel.createdAt)}</DetailRow>
+            {sel.respondedAt && <DetailRow label="Answered">{formatDate(sel.respondedAt)}</DetailRow>}
+            {otherParty(sel)?.email && <DetailRow label="Email">{otherParty(sel).email}</DetailRow>}
+          </dl>
+
+          {sel.requiredSkills?.length > 0 && (
+            <div className="mt-5">
+              <p className="mb-2 text-xs text-gray-500">Skills</p>
+              <div className="flex flex-wrap gap-1.5">
+                {sel.requiredSkills.map((s) => (
+                  <span key={s} className={chip}>{s}</span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {sel.message && (
+            <div className="mt-5">
+              <p className="mb-2 text-xs text-gray-500">Message</p>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-gray-700">{sel.message}</p>
+            </div>
+          )}
+        </Drawer>
       )}
 
       {confirm && (
         <ConfirmDialog
-          title={confirm.status === "accepted" ? "Accept this job offer?" : "Decline this job offer?"}
+          title={confirm.status === "accepted" ? "Accept this offer?" : "Decline this offer?"}
           message={
             confirm.status === "accepted"
-              ? `You will be marked as hired as "${confirm.req.jobTitle}" at ${confirm.req.company?.name || "this company"}. Your other pending offers can no longer be accepted until you resign.`
-              : `The recruiter will see that you declined the "${confirm.req.jobTitle}" offer${confirm.req.company?.name ? ` at ${confirm.req.company.name}` : ""}. This cannot be undone.`
+              ? `You'll be marked as employed at ${confirm.req.company?.name || "this company"}.`
+              : "The recruiter will see that you declined."
           }
-          confirmLabel={confirm.status === "accepted" ? "Yes, accept offer" : "Yes, decline"}
+          confirmLabel={confirm.status === "accepted" ? "Accept" : "Decline"}
           tone={confirm.status === "accepted" ? "default" : "danger"}
           loading={responding}
           onCancel={() => setConfirm(null)}
@@ -461,30 +292,11 @@ const Requests = () => {
       )}
 
       {showSendModal && (
-        <Modal
-          onClose={() => setShowSendModal(false)}
-          title="Send recruitment request"
-          description="Invite a candidate to a role at your company. They can accept or decline."
-        >
+        <Modal onClose={() => setShowSendModal(false)} title="New request">
           <form onSubmit={handleSend} className="space-y-4">
-            <Field
-              label="Candidate"
-              required
-              error={formErrors.candidateId}
-              hint={
-                availableCandidates.length === 0
-                  ? "No candidates are open to work right now."
-                  : "Only candidates who are open to work are listed."
-              }
-              htmlFor="send-req-candidate"
-            >
-              <select
-                id="send-req-candidate"
-                value={candidateId.value}
-                onChange={candidateId.onChange}
-                className={baseInputClass}
-              >
-                <option value="">Select a candidate</option>
+            <Field label="Candidate" required error={formErrors.candidateId}>
+              <select value={candidateId.value} onChange={candidateId.onChange} className={baseInputClass}>
+                <option value="">{availableCandidates.length ? "Choose a candidate" : "No one is open to work"}</option>
                 {availableCandidates.map((c) => (
                   <option key={c._id} value={c._id}>
                     {c.name} — {c.email}
@@ -492,37 +304,14 @@ const Requests = () => {
                 ))}
               </select>
             </Field>
-            <InputField
-              label="Job title"
-              required
-              hook={jobTitle}
-              error={formErrors.jobTitle}
-              placeholder="e.g. Senior React Developer"
-            />
-            <InputField
-              label="Required skills"
-              hook={skillsInput}
-              hint="Separate skills with commas."
-              placeholder="e.g. React, Node.js"
-            />
-            <TextAreaField
-              label="Message"
-              hook={message}
-              rows={3}
-              hint="Optional. A short personal note to the candidate."
-              placeholder="Add a personal message…"
-            />
-
-            <div className="flex flex-col-reverse gap-2 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => setShowSendModal(false)}
-                className={btn.secondary}
-              >
+            <InputField label="Job title" required hook={jobTitle} error={formErrors.jobTitle} placeholder="Senior React Developer" />
+            <InputField label="Skills" hook={skillsInput} placeholder="React, Node.js" hint="Comma separated" />
+            <TextAreaField label="Message" hook={message} rows={3} placeholder="Optional" />
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setShowSendModal(false)} className={btn.secondary}>
                 Cancel
               </button>
               <button type="submit" disabled={sending} className={btn.primary}>
-                <Send className="h-4 w-4" />
                 {sending ? "Sending…" : "Send request"}
               </button>
             </div>

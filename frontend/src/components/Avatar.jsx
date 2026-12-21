@@ -12,10 +12,9 @@ const COLORS = [
 
 const Avatar = ({ name = "", size = "md" }) => {
   const sum = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
-  const color = COLORS[sum % COLORS.length];
-  const dims = size === "sm" ? "h-8 w-8 text-xs" : size === "lg" ? "h-12 w-12 text-base" : "h-10 w-10 text-sm";
+  const dims = size === "sm" ? "h-7 w-7 text-[11px]" : size === "lg" ? "h-11 w-11 text-sm" : "h-8 w-8 text-xs";
   return (
-    <div className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${dims} ${color}`} aria-hidden="true">
+    <div className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${dims} ${COLORS[sum % COLORS.length]}`} aria-hidden="true">
       {initials(name)}
     </div>
   );

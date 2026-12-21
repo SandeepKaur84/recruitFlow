@@ -20,22 +20,22 @@ const Modal = ({ onClose, children, wide = false, title, description }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4 backdrop-blur-[2px]"
+      className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-gray-900/30 p-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`w-full ${
-          wide ? "max-w-3xl" : "max-w-lg"
-        } max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl md:p-8`}
+        className={`modal-panel w-full ${
+          wide ? "max-w-3xl" : "max-w-md"
+        } max-h-[90vh] overflow-y-auto rounded-xl bg-white p-5 shadow-xl md:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         {title ? (
-          <div className="mb-6 flex items-start justify-between gap-4 border-b border-gray-100 pb-5">
+          <div className="mb-5 flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-semibold text-gray-900">{title}</h2>
+              <h2 className="text-base font-semibold text-gray-900">{title}</h2>
               {description ? (
                 <p className="mt-1 text-sm text-gray-600">{description}</p>
               ) : null}

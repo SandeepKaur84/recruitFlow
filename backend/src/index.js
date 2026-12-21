@@ -70,6 +70,10 @@ const authLimiter = rateLimit({
     return email ? `${email}:${getClientKey(req)}` : getClientKey(req);
   },
   skipSuccessfulRequests: true,
+  // Only count real credential attempts (login/register/logout). Session checks
+  // like GET /auth/verify return 401 for every logged-out visitor and must not
+  // lock people out of signing in.
+  skip: (req) => req.method === "GET" || req.method === "OPTIONS",
   message: {
     success: false,
     message: "Too many auth requests, please try again later.",

@@ -1,5 +1,5 @@
 // ─── Landing.jsx ──────────────────────────────────────────────────────────────
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Building2,
@@ -757,11 +757,34 @@ const Footer = () => (
 /* ─── Main Landing Component ───────────────────────────────────────────────── */
 const Landing = () => {
   const [isAuth, setIsAuth] = useState(false);
+  const rootRef = useRef(null);
+
+  // Reveal each section with a soft fade/slide as it scrolls into view.
+  useEffect(() => {
+    const sections = rootRef.current?.querySelectorAll("section") || [];
+    if (!("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("is-visible");
+            io.unobserve(e.target);
+          }
+        }),
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
+    );
+    sections.forEach((el, i) => {
+      if (i === 0) return; // hero is visible immediately
+      el.classList.add("reveal");
+      io.observe(el);
+    });
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     const verify = async () => {
       try {
-        await api.post("/auth/verify");
+        await api.get("/auth/verify");
         setIsAuth(true);
       } catch {
         setIsAuth(false);
@@ -771,7 +794,7 @@ const Landing = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-white font-sans">
+    <div ref={rootRef} className="min-h-screen bg-white font-sans">
       <Navbar isAuth={isAuth} />
       <HeroSection isAuth={isAuth} />
       <StatsStrip />
