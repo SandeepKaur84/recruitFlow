@@ -4,6 +4,7 @@ services:
   - type: web
     name: recruitflow-api
     runtime: node
+    plan: free           # without this, Render defaults to a paid plan and asks for a card
     rootDir: backend
     buildCommand: npm ci
     startCommand: npm start
