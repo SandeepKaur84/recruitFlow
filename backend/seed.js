@@ -23,7 +23,7 @@ const daysAhead = (n) => new Date(Date.now() + n * 86_400_000);
 
 async function seed() {
   await mongoose.connect(MONGO_URI);
-  console.log("Connected to", MONGO_URI);
+  console.log("Connected to MongoDB:", mongoose.connection.host);
 
   const adminHash   = await bcrypt.hash(ADMIN_PASS,  12);
   const defaultHash = await bcrypt.hash(DEFAULT_PASS, 12);
@@ -769,7 +769,7 @@ async function seed() {
   console.log("");
   console.log("  Credentials");
   console.log("  ─────────────────────────────────────────────────────────────────────");
-  console.log(`  ${ ADMIN_EMAIL.padEnd(40) } admin      pw: ${ADMIN_PASS}`);
+  console.log(`  ${ ADMIN_EMAIL.padEnd(40) } admin      pw: (value of ADMIN_PASS)`);
   console.log(`  ${"rahul.kapoor@recruit.com".padEnd(40)} recruiter  pw: ${DEFAULT_PASS}`);
   console.log(`  ${"sunita.batra@recruit.com".padEnd(40)} recruiter  pw: ${DEFAULT_PASS}`);
   console.log(`  ${"arjun.mehta@recruit.com".padEnd(40)} recruiter  pw: ${DEFAULT_PASS}`);

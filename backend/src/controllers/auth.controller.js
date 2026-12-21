@@ -3,10 +3,18 @@ import jwt from "jsonwebtoken";
 import User from "../models/User.model.js";
 import { isValidEmail, isStrongPassword } from "../utils/validators.js";
 
-const COOKIE_OPTIONS = {
+const isProd = process.env.NODE_ENV === "production";
+
+// In production the frontend and backend live on different domains,
+// so the auth cookie must be SameSite=None; Secure to be sent cross-site.
+const BASE_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax",
+  secure: isProd,
+  sameSite: isProd ? "none" : "lax",
+};
+
+const COOKIE_OPTIONS = {
+  ...BASE_COOKIE_OPTIONS,
   maxAge: 1000 * 60 * 60 * 24 * 7,
 };
 
@@ -196,11 +204,7 @@ export const verify = async (req, res) => {
 };
 
 export const logout = (req, res) => {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-  });
+  res.clearCookie("token", BASE_COOKIE_OPTIONS);
 
   return res.status(200).json({
     success: true,

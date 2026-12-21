@@ -4,9 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "npx nodemon src/index.js",
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "seed": "node seed.js"
   },
   "keywords": [],
   "author": "",
@@ -24,5 +24,8 @@
     "morgan": "^1.10.1",
     "rate-limit-redis": "^5.0.0",
     "redis": "^5.12.1"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

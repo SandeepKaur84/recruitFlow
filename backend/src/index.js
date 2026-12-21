@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { config } from "dotenv";
 
 config();
@@ -23,9 +23,18 @@ const PORT = process.env.PORT || 8000;
 
 app.set("trust proxy", 1);
 
+// CLIENT_URL may be a comma-separated list of allowed frontend origins
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(null, false);
+    },
     credentials: true,
   })
 );
@@ -35,10 +44,8 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan("dev"));
 
-const getClientKey = (req) => {
-  const ip = req.ip || req.socket?.remoteAddress || "unknown";
-  return String(ip).replace(/:\d+[^:]*$/, "");
-};
+const getClientKey = (req) =>
+  ipKeyGenerator(req.ip || req.socket?.remoteAddress || "0.0.0.0");
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -46,7 +53,7 @@ const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: getClientKey,
-  skip: (req) => req.method === "OPTIONS" || req.path === "/" || req.path === "/api/v1",
+  skip: (req) => req.method === "OPTIONS" || req.path === "/" || req.path === "/health" || req.path === "/api/v1",
   message: {
     success: false,
     message: "Too many requests, please try again later.",
@@ -84,6 +91,8 @@ const loginLimiter = rateLimit({
     message: "Too many login attempts, please try again later.",
   },
 });
+
+app.get("/health", (req, res) => res.status(200).json({ status: "ok" }));
 
 app.get("/", (req, res) => {
   res.status(200).json({
