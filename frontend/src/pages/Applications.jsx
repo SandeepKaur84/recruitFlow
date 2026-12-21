@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  MessageSquareQuote,
+  RefreshCw,
+  Send,
+  StickyNote,
+  XCircle,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
@@ -8,6 +18,146 @@ import useSearchFilter from "../hooks/useSearchFilter";
 import Modal from "../components/Modal";
 import SearchFilterBar from "../components/SearchFilterBar";
 import EmptyState from "../components/EmptyState";
+import LoadingState from "../components/LoadingState";
+import PageHeader from "../components/PageHeader";
+import StatusBadge from "../components/StatusBadge";
+import Avatar from "../components/Avatar";
+import { TextAreaField } from "../components/FormFields";
+import { btn, cardHover, chip, formatDate, metaLabel, timeAgo } from "../components/ui";
+
+const ApplicationCard = ({ application, role, onReview }) => {
+  const canReview =
+    (role === "admin" || role === "recruiter") && application.status === "pending";
+
+  return (
+    <article className={`${cardHover} flex flex-col p-5`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold text-gray-900">{application.jobTitle}</h3>
+          {application.company?.name && (
+            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-gray-600">
+              <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {application.company.name}
+            </p>
+          )}
+        </div>
+        <StatusBadge status={application.status} />
+      </div>
+
+      <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4 sm:grid-cols-2">
+        {role !== "user" && (
+          <div className="flex items-center gap-3 sm:col-span-2">
+            <Avatar name={application.applicant?.name || "?"} size="sm" />
+            <div className="min-w-0">
+              <p className={metaLabel}>Applicant</p>
+              <p className="truncate text-sm font-medium text-gray-900">
+                {application.applicant?.name || "—"}
+              </p>
+              {application.applicant?.email && (
+                <p className="truncate text-xs text-gray-500">{application.applicant.email}</p>
+              )}
+            </div>
+            {application.applicant && (
+              <StatusBadge
+                className="ml-auto"
+                status={application.applicant.isCurrentlyHired ? "hired" : "available"}
+              />
+            )}
+          </div>
+        )}
+        <div className="flex items-start gap-2.5">
+          <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+          <div>
+            <p className={metaLabel}>Applied</p>
+            <p className="text-sm font-medium text-gray-900">
+              {formatDate(application.createdAt)}
+              {application.createdAt ? (
+                <span className="ml-1 font-normal text-gray-500">· {timeAgo(application.createdAt)}</span>
+              ) : null}
+            </p>
+          </div>
+        </div>
+        {application.reviewedAt && (
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+            <div>
+              <p className={metaLabel}>Reviewed</p>
+              <p className="text-sm font-medium text-gray-900">
+                {formatDate(application.reviewedAt)}
+                {application.reviewedBy?.name ? (
+                  <span className="font-normal text-gray-500"> by {application.reviewedBy.name}</span>
+                ) : null}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4">
+        <p className={metaLabel}>Skills</p>
+        {application.skills?.length ? (
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {application.skills.map((s) => (
+              <span key={s} className={chip}>
+                {s}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-1 text-sm text-gray-500">No skills added</p>
+        )}
+      </div>
+
+      {application.coverLetter && (
+        <div className="mt-4 rounded-lg bg-gray-50 p-3">
+          <p className={`${metaLabel} flex items-center gap-1.5`}>
+            <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
+            Cover letter
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-gray-700">{application.coverLetter}</p>
+        </div>
+      )}
+
+      {application.adminRemark && (
+        <div className="mt-4 rounded-lg border border-orange-100 bg-orange-50 p-3">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-orange-700">
+            <StickyNote className="h-3.5 w-3.5" aria-hidden="true" />
+            Reviewer's note
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-gray-700">{application.adminRemark}</p>
+        </div>
+      )}
+
+      {role === "user" && application.status === "pending" && (
+        <p className="mt-4 text-sm text-gray-500">
+          Waiting for review. You will see the decision here.
+        </p>
+      )}
+
+      <div className="flex-1" />
+
+      {canReview && (
+        <div className="mt-5 flex gap-2 border-t border-gray-100 pt-4">
+          <button onClick={() => onReview(application, "accepted")} className={`${btn.success} flex-1`}>
+            <CheckCircle2 className="h-4 w-4" />
+            Accept
+          </button>
+          <button onClick={() => onReview(application, "rejected")} className={`${btn.dangerOutline} flex-1`}>
+            <XCircle className="h-4 w-4" />
+            Reject
+          </button>
+        </div>
+      )}
+    </article>
+  );
+};
+
+const STATUS_TABS = [
+  { key: "", label: "All" },
+  { key: "pending", label: "Pending" },
+  { key: "accepted", label: "Accepted" },
+  { key: "rejected", label: "Rejected" },
+];
 
 const Applications = () => {
   const { role } = useAuth();
@@ -51,6 +201,14 @@ const Applications = () => {
         : ["applicant.name", "company.name", "jobTitle", "status"],
     filters: filterConfig,
   });
+
+  const counts = useMemo(() => {
+    const c = { "": applications.length, pending: 0, accepted: 0, rejected: 0 };
+    applications.forEach((a) => {
+      if (c[a.status] !== undefined) c[a.status] += 1;
+    });
+    return c;
+  }, [applications]);
 
   const fetchApplications = async (silent = false) => {
     try {
@@ -112,227 +270,165 @@ const Applications = () => {
     }
   };
 
-  const getStatusClass = (status) => {
-    if (status === "accepted") {
-      return "bg-green-100 text-green-700";
-    }
-    if (status === "rejected") {
-      return "bg-red-100 text-red-700";
-    }
-    return "bg-yellow-100 text-yellow-700";
-  };
+  const isAccept = reviewStatus === "accepted";
+  const currentTab = activeFilters.status ?? "";
 
   return (
     <section className="space-y-6 pb-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-            Recruitment
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-            Applications
-          </h1>
-          <p className="mt-2 text-sm text-gray-500">
-            {role === "user"
-              ? "Track the jobs you have applied for."
-              : "Review incoming job applications from users."}
-          </p>
-        </div>
+      <PageHeader
+        icon={Send}
+        title={role === "user" ? "My Applications" : "Job Applications"}
+        description={
+          role === "user"
+            ? "Jobs you have applied for and where each one stands. Apply to new jobs from Browse Companies."
+            : "Applications sent by candidates. Accept to hire the candidate, or reject with a note."
+        }
+        actions={
+          <button
+            onClick={() => fetchApplications(true)}
+            disabled={refreshing}
+            className={btn.secondary}
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
 
-        <button
-          onClick={() => fetchApplications(true)}
-          disabled={refreshing}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-gray-100 px-4 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-          />
-          Refresh
-        </button>
-      </div>
+      {!loading && (
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">
+          {STATUS_TABS.map((t) => {
+            const active = currentTab === t.key;
+            return (
+              <button
+                key={t.key || "all"}
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter("status", t.key)}
+                className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
+                  active
+                    ? "bg-gray-900 text-white"
+                    : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                {t.label}
+                <span
+                  className={`rounded-full px-1.5 text-xs font-semibold ${
+                    active ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"
+                  }`}
+                >
+                  {counts[t.key]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <SearchFilterBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        filters={filterConfig}
         activeFilters={activeFilters}
         onFilterChange={setFilter}
         onClearFilters={clearFilters}
         resultCount={resultCount}
         hasActiveFilters={hasActiveFilters}
-        searchPlaceholder="Search applications…"
+        searchPlaceholder={
+          role === "user"
+            ? "Search by job title or company…"
+            : "Search by applicant, job title or company…"
+        }
       />
 
       {loading ? (
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
-        </div>
+        <LoadingState text="Loading applications…" />
       ) : filteredData.length === 0 ? (
-        <EmptyState text="No applications found." />
+        <EmptyState
+          icon={Send}
+          title={
+            applications.length === 0
+              ? role === "user"
+                ? "You haven't applied anywhere yet"
+                : "No applications yet"
+              : "No matching applications"
+          }
+          description={
+            applications.length === 0
+              ? role === "user"
+                ? "Go to Browse Companies and apply to a company that fits your skills."
+                : "Applications from candidates will show up here."
+              : "Try a different search or status."
+          }
+        />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           {filteredData.map((application) => (
-            <div
+            <ApplicationCard
               key={application._id}
-              className="rounded-xl border-2 border-gray-100 bg-white p-6 shadow-lg"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-lg font-semibold text-gray-900">
-                    {application.jobTitle}
-                  </p>
-                  <p className="mt-1 text-sm text-gray-500">
-                    {application.company?.name}
-                  </p>
-                </div>
-
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusClass(
-                    application.status,
-                  )}`}
-                >
-                  {application.status}
-                </span>
-              </div>
-
-              {role !== "user" && (
-                <div className="mt-4 text-sm text-gray-600">
-                  <p>
-                    <span className="font-medium text-gray-900">
-                      Applicant:
-                    </span>{" "}
-                    {application.applicant?.name}
-                  </p>
-                  <p>
-                    <span className="font-medium text-gray-900">Email:</span>{" "}
-                    {application.applicant?.email}
-                  </p>
-                  <p>
-                    <span className="font-medium text-gray-900">Skills:</span>{" "}
-                    {application.skills?.length
-                      ? application.skills.join(", ")
-                      : "No skills added"}
-                  </p>
-                </div>
-              )}
-
-              {role === "user" && (
-                <div className="mt-4 text-sm text-gray-600">
-                  <p>
-                    <span className="font-medium text-gray-900">Skills:</span>{" "}
-                    {application.skills?.length
-                      ? application.skills.join(", ")
-                      : "No skills added"}
-                  </p>
-                </div>
-              )}
-
-              {application.coverLetter && (
-                <div className="mt-4 rounded-2xl bg-gray-50 p-4">
-                  <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                    Message
-                  </p>
-                  <p className="mt-2 text-sm text-gray-700">
-                    {application.coverLetter}
-                  </p>
-                </div>
-              )}
-
-              {application.adminRemark && (
-                <div className="mt-4 rounded-2xl bg-orange-50 p-4">
-                  <p className="text-xs font-medium uppercase tracking-[0.16em] text-orange-500">
-                    Review note
-                  </p>
-                  <p className="mt-2 text-sm text-gray-700">
-                    {application.adminRemark}
-                  </p>
-                </div>
-              )}
-
-              {(role === "admin" || role === "recruiter") &&
-                application.status === "pending" && (
-                  <div className="mt-5 flex gap-2 border-t border-gray-100 pt-4">
-                    <button
-                      onClick={() => openReview(application, "accepted")}
-                      className="flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-green-600 text-sm font-semibold text-white transition-all duration-200 hover:bg-green-700"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      Accept
-                    </button>
-
-                    <button
-                      onClick={() => openReview(application, "rejected")}
-                      className="flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-red-600 text-sm font-semibold text-white transition-all duration-200 hover:bg-red-700"
-                    >
-                      <XCircle className="h-4 w-4" />
-                      Reject
-                    </button>
-                  </div>
-                )}
-            </div>
+              application={application}
+              role={role}
+              onReview={openReview}
+            />
           ))}
         </div>
       )}
 
-      {showReviewModal && (
-        <Modal onClose={() => setShowReviewModal(false)}>
-          <div className="border-b border-gray-100 pb-5">
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-              Review application
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-              {reviewStatus === "accepted" ? "Accept" : "Reject"} Application
-            </h2>
-          </div>
-
-          <form onSubmit={handleReview} className="mt-6 space-y-5">
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Remark
-              </label>
-              <textarea
-                value={adminRemark.value}
-                onChange={adminRemark.onChange}
-                rows={5}
-                placeholder="Optional note based on candidate skills and profile..."
-                className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-gray-900"
-              />
-            </div>
+      {showReviewModal && selectedApplication && (
+        <Modal
+          onClose={() => setShowReviewModal(false)}
+          title={isAccept ? "Accept this application?" : "Reject this application?"}
+          description={
+            isAccept
+              ? `${selectedApplication.applicant?.name || "The candidate"} will be marked as hired as "${selectedApplication.jobTitle}" at ${selectedApplication.company?.name || "this company"}.`
+              : `${selectedApplication.applicant?.name || "The candidate"} will see that their application for "${selectedApplication.jobTitle}" was rejected.`
+          }
+        >
+          <form onSubmit={handleReview} className="space-y-5">
+            <TextAreaField
+              label="Note to the candidate"
+              hook={adminRemark}
+              rows={4}
+              hint="Optional. The candidate will see this note on their application."
+              placeholder={
+                isAccept
+                  ? "e.g. Great skill match — welcome aboard!"
+                  : "e.g. We are looking for more backend experience."
+              }
+            />
 
             {applicantIsHired && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                ⚠ This applicant is currently employed at{" "}
-                <strong>
-                  {selectedApplication.applicant.currentCompany?.name ||
-                    "another company"}
-                </strong>
-                . Acceptance will be blocked by the server.
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <p>
+                  This applicant is currently employed at{" "}
+                  <strong>
+                    {selectedApplication.applicant.currentCompany?.name ||
+                      "another company"}
+                  </strong>
+                  . The server will block this acceptance until they resign.
+                </p>
               </div>
             )}
 
-            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setShowReviewModal(false)}
-                className="h-12 rounded-full bg-gray-100 px-6 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
+                className={btn.secondary}
               >
                 Cancel
               </button>
-
               <button
                 type="submit"
                 disabled={saving}
-                className={`h-12 rounded-full px-6 text-sm font-semibold text-white transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
-                  reviewStatus === "accepted"
-                    ? "bg-green-600 hover:bg-green-700"
-                    : "bg-red-600 hover:bg-red-700"
-                }`}
+                className={isAccept ? btn.success : btn.danger}
               >
+                {isAccept ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
                 {saving
                   ? "Saving…"
-                  : reviewStatus === "accepted"
-                    ? "Accept Application"
-                    : "Reject Application"}
+                  : isAccept
+                    ? "Accept application"
+                    : "Reject application"}
               </button>
             </div>
           </form>

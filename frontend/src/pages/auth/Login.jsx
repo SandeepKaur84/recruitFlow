@@ -1,17 +1,51 @@
 // ─── Login.jsx ────────────────────────────────────────────────────────────────
 import React, { useState } from "react";
-import { Building2, Eye, EyeOff, Lock, Mail, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Info,
+  Loader2,
+  Lock,
+  Mail,
+} from "lucide-react";
+import toast from "react-hot-toast";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import useInput from "../../hooks/useInput";
+import { btn } from "../../components/ui";
 
-/* ─── Reusable inline grid background ──────────────────────────────────────── */
 const gridBgStyle = {
   backgroundImage:
     "url(\"data:image/svg+xml,%3Csvg width='40' height='40' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0h40v40H0z' fill='none'/%3E%3Cpath d='M0 0v40M40 0v40M0 0h40M0 40h40' stroke='black' stroke-width='0.5' stroke-opacity='0.04'/%3E%3C/svg%3E\")",
 };
+
+// Seed data accounts (see backend/seed.js) so visitors can try the app.
+const DEMO_ACCOUNTS = [
+  { role: "Recruiter", email: "rahul.kapoor@recruit.com", password: "Seeded@123" },
+  { role: "Candidate", email: "priya.sharma@gmail.com", password: "Seeded@123" },
+];
+
+const inputCls = (hasError) =>
+  `h-11 w-full rounded-lg border bg-white py-2.5 pl-10 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-400 focus:ring-4 ${
+    hasError
+      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100"
+      : "border-gray-300 focus:border-orange-500 focus:ring-orange-100"
+  }`;
+
+const Brand = () => (
+  <Link to="/" className="flex items-center gap-3">
+    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-md">
+      <BriefcaseBusiness className="h-5 w-5" />
+    </div>
+    <span className="text-xl font-bold tracking-tight text-gray-900">
+      Recruit<span className="text-orange-500">Flow</span>
+    </span>
+  </Link>
+);
 
 const Login = () => {
   const navigate = useNavigate();
@@ -56,176 +90,197 @@ const Login = () => {
     }
   };
 
+  const fillDemo = (account) => {
+    email.setValue(account.email);
+    password.setValue(account.password);
+    setErrors({});
+  };
+
   return (
-    <>
-      <section className="min-h-screen bg-white">
-        <div className="mx-auto grid min-h-screen max-w-[1440px] lg:grid-cols-[1.15fr_560px]">
+    <section className="min-h-screen bg-white">
+      <div className="mx-auto grid min-h-screen max-w-[1440px] lg:grid-cols-[1.1fr_560px]">
+        {/* ── Left panel ─────────────────────────────────────────────────── */}
+        <div
+          className="relative hidden overflow-hidden border-r border-gray-100 bg-gradient-to-br from-gray-50 via-orange-50/30 to-gray-50 lg:flex lg:flex-col lg:justify-between lg:p-12"
+          style={gridBgStyle}
+        >
+          <div className="pointer-events-none absolute right-0 top-0 h-[500px] w-[500px] bg-gradient-to-br from-orange-100/40 via-orange-50/20 blur-3xl" />
 
-          {/* ── Left panel ─────────────────────────────────────────────────── */}
-          <div
-            className="relative hidden overflow-hidden border-r border-gray-100 bg-gradient-to-br from-gray-50 via-orange-50/20 to-gray-50 lg:flex lg:flex-col lg:justify-between lg:p-12"
-            style={gridBgStyle}
-          >
-            {/* Blob decoration */}
-            <div className="pointer-events-none absolute top-0 right-0 h-[500px] w-[500px] bg-gradient-to-br from-orange-100/40 via-orange-50/20 blur-3xl" />
-            <div className="pointer-events-none absolute bottom-0 left-0 h-[400px] w-[400px] bg-gradient-to-tr from-gray-100/30 via-gray-50/20 blur-3xl" />
+          <div className="relative z-10">
+            <Brand />
 
-            <div className="relative z-10">
-              {/* Logo */}
-              <Link to="/" className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-orange-600 shadow-lg">
-                  <Building2 className="h-5 w-5 text-white" />
-                </div>
-                <span className="text-xl font-semibold tracking-tight text-gray-900">
-                  RecruitFlow
+            <div className="mt-16 max-w-xl">
+              <h1 className="text-5xl font-bold leading-[1.1] tracking-tight text-gray-900">
+                Manage every hire,
+                <br />
+                <span className="bg-gradient-to-r from-orange-500 to-orange-600 bg-clip-text text-transparent">
+                  from first contact to offer.
                 </span>
-              </Link>
-
-              <div className="mt-16 max-w-xl">
-                {/* Badge */}
-                <div className="inline-flex items-center gap-2 rounded-full bg-orange-100 border border-orange-200 px-4 py-2 text-xs font-semibold uppercase tracking-tight text-orange-600 shadow-sm">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Recruitment App
-                </div>
-
-                <h1 className="mt-5 text-5xl font-bold uppercase leading-[1.1] text-gray-900 sm:text-6xl">
-                  Manage every hire<br />
-                  <span className="bg-gradient-to-r from-orange-500 to-orange-600 bg-clip-text text-transparent">
-                    with focus.
-                  </span>
-                </h1>
-                <p className="mt-6 max-w-md text-base leading-relaxed text-gray-600">
-                  Access candidates, requests, companies, and hiring history
-                  from a clean operational workspace.
-                </p>
-              </div>
-
-              {/* Trust badges */}
-              <div className="mt-12 flex flex-wrap gap-4">
-                {["No credit card required", "Free plan available", "5‑minute setup"].map((item) => (
-                  <span key={item} className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-orange-500" />
-                    {item}
-                  </span>
-                ))}
-              </div>
+              </h1>
+              <p className="mt-6 max-w-md text-lg leading-relaxed text-gray-600">
+                One workspace for admins, recruiters and candidates to manage
+                companies, job offers, applications and hiring records.
+              </p>
             </div>
 
-            <p className="relative z-10 text-sm text-gray-500">
-              Neutral chrome. Clear actions. Faster daily work.
-            </p>
+            <ul className="mt-10 space-y-3">
+              {[
+                "Recruiters send job offers to matching candidates",
+                "Candidates apply to companies and respond to offers",
+                "Admins review applications and track every hire",
+              ].map((item) => (
+                <li key={item} className="flex items-center gap-2.5 text-[15px] text-gray-700">
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-orange-500" />
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {/* ── Right panel – form ──────────────────────────────────────────── */}
-          <div className="flex items-center justify-center px-4 py-10 sm:px-6 lg:px-10">
-            <div className="w-full max-w-md">
+          <p className="relative z-10 text-sm text-gray-500">
+            © {new Date().getFullYear()} RecruitFlow ·{" "}
+            <Link to="/privacy" className="underline underline-offset-4 hover:text-gray-700">
+              Privacy policy
+            </Link>
+          </p>
+        </div>
 
-              {/* Mobile logo */}
-              <div className="mb-10 lg:hidden">
-                <Link to="/" className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-orange-600 shadow-lg">
-                    <Building2 className="h-5 w-5 text-white" />
-                  </div>
-                  <div>
-                    <p className="text-[15px] font-semibold text-gray-900">RecruitFlow</p>
-                    <p className="text-sm text-gray-500">Hiring operations</p>
-                  </div>
-                </Link>
+        {/* ── Right panel – form ──────────────────────────────────────────── */}
+        <div className="flex items-center justify-center bg-gray-50 px-4 py-10 sm:px-6 lg:bg-white lg:px-10">
+          <div className="w-full max-w-md">
+            <div className="mb-8 lg:hidden">
+              <Brand />
+            </div>
+
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
+                Sign in to RecruitFlow
+              </h2>
+              <p className="mt-2 text-[15px] text-gray-600">
+                Welcome back! Enter your email and password to continue.
+              </p>
+            </div>
+
+            <form onSubmit={handleLogin} noValidate className="mt-8 space-y-5">
+              {/* Email */}
+              <div className="space-y-1.5">
+                <label htmlFor="login-email" className="block text-sm font-medium text-gray-700">
+                  Email address
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                  <input
+                    id="login-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    aria-invalid={!!errors.email}
+                    className={`${inputCls(errors.email)} pr-3.5`}
+                    {...email.bind}
+                  />
+                </div>
+                {errors.email && (
+                  <p className="text-sm font-medium text-rose-600" role="alert">
+                    {errors.email}
+                  </p>
+                )}
               </div>
 
-              {/* Heading */}
-              <div>
-                <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                  Welcome back
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-                  Sign in
-                </h2>
-                <p className="mt-3 text-sm text-gray-500">
-                  Enter your account details to continue.
-                </p>
-              </div>
-
-              {/* Form */}
-              <form onSubmit={handleLogin} className="mt-8 space-y-5">
-
-                {/* Email */}
-                <div className="space-y-2">
-                  <label className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                    Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-                    <input
-                      type="email"
-                      placeholder="you@example.com"
-                      className="h-12 w-full rounded-xl border border-transparent bg-gray-100 py-3 pl-11 pr-4 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-500 focus:border-orange-500 focus:bg-white focus:ring-[12px] focus:ring-orange-50"
-                      {...email.bind}
-                    />
-                  </div>
-                  {errors.email && (
-                    <p className="text-xs font-medium text-red-500">{errors.email}</p>
-                  )}
-                </div>
-
-                {/* Password */}
-                <div className="space-y-2">
-                  <label className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      placeholder="Enter your password"
-                      className="h-12 w-full rounded-xl border border-transparent bg-gray-100 py-3 pl-11 pr-12 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-500 focus:border-orange-500 focus:bg-white focus:ring-[12px] focus:ring-orange-50"
-                      {...password.bind}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white text-gray-900 transition hover:bg-gray-900 hover:text-white"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                  {errors.password && (
-                    <p className="text-xs font-medium text-red-500">{errors.password}</p>
-                  )}
-                </div>
-
-                {/* Submit */}
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gray-900 px-6 text-sm font-semibold uppercase tracking-tight text-white shadow-xl transition-all hover:bg-black hover:shadow-2xl disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {submitting ? "Signing in…" : "Sign In"}
-                  {!submitting && (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white">
-                      <ArrowRight className="h-4 w-4 text-gray-900 transition-transform group-hover:translate-x-1 group-hover:scale-110" />
-                    </span>
-                  )}
-                </button>
-
-                <p className="text-center text-sm text-gray-500">
-                  Don't have an account?{" "}
-                  <Link
-                    to="/register"
-                    className="font-medium text-orange-600 underline underline-offset-4"
+              {/* Password */}
+              <div className="space-y-1.5">
+                <label htmlFor="login-password" className="block text-sm font-medium text-gray-700">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                  <input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    aria-invalid={!!errors.password}
+                    className={`${inputCls(errors.password)} pr-11`}
+                    {...password.bind}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    title={showPassword ? "Hide password" : "Show password"}
                   >
-                    Create one
-                  </Link>
-                </p>
-              </form>
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p className="text-sm font-medium text-rose-600" role="alert">
+                    {errors.password}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className={`${btn.primary} h-11 w-full text-[15px]`}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Signing in…
+                  </>
+                ) : (
+                  <>
+                    Sign in
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+
+              <p className="text-center text-sm text-gray-600">
+                New here?{" "}
+                <Link
+                  to="/register"
+                  className="font-semibold text-orange-600 underline-offset-4 hover:underline"
+                >
+                  Create a candidate account
+                </Link>
+              </p>
+            </form>
+
+            {/* Demo accounts */}
+            <div className="mt-8 rounded-xl border border-sky-200 bg-sky-50 p-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-sky-900">
+                <Info className="h-4 w-4" />
+                Demo accounts
+              </div>
+              <p className="mt-1 text-sm text-sky-800">
+                Want to look around? Click an account to fill in the form, then press Sign in.
+              </p>
+              <div className="mt-3 space-y-2">
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    onClick={() => fillDemo(acc)}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg border border-sky-200 bg-white px-3 py-2 text-left text-sm transition hover:border-sky-400 hover:bg-sky-50"
+                  >
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-gray-900">{acc.role}</span>
+                      <span className="block truncate text-gray-600">{acc.email}</span>
+                    </span>
+                    <span className="shrink-0 text-xs font-semibold text-sky-700">Use account</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-sky-800">
+                Password for both: <code className="rounded bg-white px-1 py-0.5 font-mono">Seeded@123</code>
+              </p>
             </div>
           </div>
         </div>
-      </section>
-
-      <Toaster toastOptions={{ style: { whiteSpace: "nowrap" } }} />
-    </>
+      </div>
+    </section>
   );
 };
 

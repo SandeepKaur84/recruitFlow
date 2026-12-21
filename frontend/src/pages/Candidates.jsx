@@ -1,12 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  Briefcase,
-  Loader2,
-  RefreshCw,
-  Send,
-  UserSearch,
-  X,
-} from "lucide-react";
+import { Briefcase, Mail, RefreshCw, Send, UserSearch } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
@@ -14,33 +7,93 @@ import useInput from "../hooks/useInput";
 import useSearchFilter from "../hooks/useSearchFilter";
 import Modal from "../components/Modal";
 import SearchFilterBar from "../components/SearchFilterBar";
-import { InputField } from "../components/FormFields";
+import { InputField, TextAreaField } from "../components/FormFields";
 import EmptyState from "../components/EmptyState";
+import LoadingState from "../components/LoadingState";
+import PageHeader from "../components/PageHeader";
+import StatusBadge from "../components/StatusBadge";
+import Avatar from "../components/Avatar";
+import { btn, cardHover, chip, metaLabel } from "../components/ui";
 
 const AVAILABILITY_OPTIONS = ["available", "hired"];
+const MAX_SKILLS = 6;
 
-const SkillPill = ({ skill }) => (
-  <span className="inline-flex rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-    {skill}
-  </span>
+const CandidateCard = ({ candidate, role, onRequest }) => (
+  <article className={`${cardHover} flex flex-col p-5`}>
+    <div className="flex items-start gap-3">
+      <Avatar name={candidate.name} size="lg" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h3 className="truncate text-base font-semibold text-gray-900">{candidate.name}</h3>
+          <StatusBadge status={candidate.isCurrentlyHired ? "hired" : "available"} />
+        </div>
+        <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-gray-500">
+          <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">{candidate.email}</span>
+        </p>
+      </div>
+    </div>
+
+    {candidate.isCurrentlyHired && (candidate.currentJobTitle || candidate.currentCompany?.name) ? (
+      <div className="mt-4 flex items-start gap-2.5 rounded-lg bg-sky-50 p-3">
+        <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-sky-700">Currently working as</p>
+          <p className="truncate text-sm font-medium text-gray-900">
+            {candidate.currentJobTitle || "Employee"}
+            {candidate.currentCompany?.name ? ` at ${candidate.currentCompany.name}` : ""}
+          </p>
+        </div>
+      </div>
+    ) : null}
+
+    <div className="mt-4">
+      <p className={metaLabel}>Skills</p>
+      {candidate.skills?.length ? (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {candidate.skills.slice(0, MAX_SKILLS).map((s) => (
+            <span key={s} className={chip}>
+              {s}
+            </span>
+          ))}
+          {candidate.skills.length > MAX_SKILLS && (
+            <span
+              className={`${chip} bg-gray-50 text-gray-500`}
+              title={candidate.skills.slice(MAX_SKILLS).join(", ")}
+            >
+              +{candidate.skills.length - MAX_SKILLS} more
+            </span>
+          )}
+        </div>
+      ) : (
+        <p className="mt-1 text-sm text-gray-500">No skills listed yet</p>
+      )}
+    </div>
+
+    <div className="flex-1" />
+
+    {role === "recruiter" && (
+      <div className="mt-5 border-t border-gray-100 pt-4">
+        {candidate.isCurrentlyHired ? (
+          <p className="text-center text-sm text-gray-500">
+            Already employed. You can send a request once they are open to work.
+          </p>
+        ) : (
+          <button onClick={() => onRequest(candidate)} className={`${btn.primary} w-full`}>
+            <Send className="h-4 w-4" />
+            Send job request
+          </button>
+        )}
+      </div>
+    )}
+  </article>
 );
-
-const HiringBadge = ({ isHired }) =>
-  isHired ? (
-    <span className="inline-flex rounded-full bg-orange-100 border border-orange-200 px-3 py-1.5 text-xs font-semibold text-orange-600">
-      Currently Hired
-    </span>
-  ) : (
-    <span className="inline-flex rounded-full bg-green-50 border border-green-200 px-3 py-1.5 text-xs font-semibold text-green-700">
-      Available
-    </span>
-  );
 
 const Candidates = () => {
   const { role } = useAuth();
 
   const [candidates, setCandidates] = useState([]);
-  const [companies, setCompanies] = useState([]);
+  const [, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -61,9 +114,11 @@ const Candidates = () => {
         label: "Availability",
         type: "select",
         options: AVAILABILITY_OPTIONS,
-        transform: (val, item) => {
+        optionLabels: ["Open to work", "Employed"],
+        // useSearchFilter supports `matchFn` for custom matching.
+        matchFn: (item, val) => {
           if (val === "available") return !item.isCurrentlyHired;
-          if (val === "hired") return item.isCurrentlyHired;
+          if (val === "hired") return !!item.isCurrentlyHired;
           return true;
         },
       },
@@ -84,6 +139,11 @@ const Candidates = () => {
     searchKeys: ["name", "email", "skills", "currentJobTitle"],
     filters: filterConfig,
   });
+
+  const availableCount = useMemo(
+    () => candidates.filter((c) => !c.isCurrentlyHired).length,
+    [candidates],
+  );
 
   const fetchCandidates = async (silent = false) => {
     try {
@@ -129,6 +189,11 @@ const Candidates = () => {
     setShowRequestModal(true);
   };
 
+  const closeRequest = () => {
+    setShowRequestModal(false);
+    resetForm();
+  };
+
   const validateRequest = () => {
     const next = {};
     if (!jobTitle.value.trim()) next.jobTitle = "Job title is required.";
@@ -163,32 +228,42 @@ const Candidates = () => {
     }
   };
 
+
   return (
     <section className="space-y-6 pb-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-            Talent Pool
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-            Candidates
-          </h1>
-          <p className="mt-2 text-sm text-gray-500">
-            Browse and search available candidates.
-          </p>
-        </div>
+      <PageHeader
+        icon={UserSearch}
+        title={role === "recruiter" ? "Find Candidates" : "Candidates"}
+        description={
+          role === "recruiter"
+            ? "Search the talent pool by name or skill, and send a job request to anyone who is open to work."
+            : "Everyone registered as a candidate, with their skills and current employment."
+        }
+        actions={
+          <button
+            onClick={() => fetchCandidates(true)}
+            disabled={refreshing}
+            className={btn.secondary}
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
 
-        <button
-          onClick={() => fetchCandidates(true)}
-          disabled={refreshing}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-gray-100 px-4 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-          />
-          Refresh
-        </button>
-      </div>
+      {!loading && candidates.length > 0 && (
+        <div className="flex flex-wrap gap-3 text-sm">
+          <span className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-gray-700">
+            <span className="font-semibold text-gray-900">{candidates.length}</span> candidates
+          </span>
+          <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-800">
+            <span className="font-semibold">{availableCount}</span> open to work
+          </span>
+          <span className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-sky-800">
+            <span className="font-semibold">{candidates.length - availableCount}</span> employed
+          </span>
+        </div>
+      )}
 
       <SearchFilterBar
         searchQuery={searchQuery}
@@ -199,151 +274,77 @@ const Candidates = () => {
         onClearFilters={clearFilters}
         resultCount={resultCount}
         hasActiveFilters={hasActiveFilters}
-        searchPlaceholder="Search by name, email or skill…"
+        searchPlaceholder="Search by name, email, skill or job title…"
       />
 
       {loading ? (
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
-        </div>
+        <LoadingState text="Loading candidates…" />
       ) : !filteredData.length ? (
-        <EmptyState text="No candidates found." />
+        <EmptyState
+          icon={UserSearch}
+          title={candidates.length === 0 ? "No candidates yet" : "No matching candidates"}
+          description={
+            candidates.length === 0
+              ? "Candidates appear here once they register on RecruitFlow."
+              : "Try a different name or skill, or clear the filters."
+          }
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filteredData.map((candidate) => (
-            <div
+            <CandidateCard
               key={candidate._id}
-              className="group flex flex-col justify-between rounded-xl border-2 border-gray-100 bg-white p-6 shadow-lg transition-all duration-200 hover:border-orange-200 hover:shadow-xl"
-            >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-[15px] font-semibold text-gray-900">
-                      {candidate.name}
-                    </p>
-                    <p className="mt-0.5 truncate text-sm text-gray-500">
-                      {candidate.email}
-                    </p>
-                  </div>
-                  <HiringBadge isHired={candidate.isCurrentlyHired} />
-                </div>
-
-                {candidate.isCurrentlyHired && candidate.currentJobTitle ? (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Briefcase className="h-3.5 w-3.5 shrink-0 text-gray-500" />
-                    <span className="truncate">
-                      {candidate.currentJobTitle}
-                    </span>
-                  </div>
-                ) : null}
-
-                {candidate.skills?.length ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {candidate.skills.slice(0, 6).map((s) => (
-                      <SkillPill key={s} skill={s} />
-                    ))}
-                    {candidate.skills.length > 6 && (
-                      <span className="inline-flex rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-500">
-                        +{candidate.skills.length - 6} more
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-500">No skills listed</p>
-                )}
-              </div>
-
-              {role === "recruiter" && (
-                <div className="mt-5 border-t border-gray-100 pt-4">
-                  {candidate.isCurrentlyHired ? (
-                    <div
-                      title="Candidate is currently employed"
-                      className="inline-flex h-10 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-gray-100 px-4 text-sm font-medium text-gray-400"
-                    >
-                      Currently Employed
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => openRequest(candidate)}
-                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white transition-all duration-200 hover:bg-black"
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      Send Request
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+              candidate={candidate}
+              role={role}
+              onRequest={openRequest}
+            />
           ))}
         </div>
       )}
 
       {showRequestModal && selectedCandidate && (
-        <Modal onClose={() => setShowRequestModal(false)}>
-          <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-5">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                New request
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-                Send to {selectedCandidate.name}
-              </h2>
-              <p className="mt-1.5 text-sm text-gray-500">
-                {selectedCandidate.email}
-              </p>
+        <Modal
+          onClose={closeRequest}
+          title={`Send job request to ${selectedCandidate.name}`}
+          description="The candidate will see this in their Job Offers and can accept or decline. The request is sent on behalf of your company."
+        >
+          <div className="mb-5 flex items-center gap-3 rounded-lg bg-gray-50 p-3">
+            <Avatar name={selectedCandidate.name} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-gray-900">{selectedCandidate.name}</p>
+              <p className="truncate text-xs text-gray-500">{selectedCandidate.email}</p>
             </div>
-            <button
-              onClick={() => {
-                setShowRequestModal(false);
-                resetForm();
-              }}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
           </div>
 
-          <form onSubmit={handleSendRequest} className="mt-6 space-y-4">
+          <form onSubmit={handleSendRequest} className="space-y-4">
             <InputField
-              label="Job Title"
+              label="Job title"
+              required
               hook={jobTitle}
               error={formErrors.jobTitle}
               placeholder="e.g. Senior React Developer"
             />
             <InputField
-              label="Required Skills (comma-separated)"
+              label="Required skills"
               hook={skillsInput}
+              hint="Separate skills with commas."
               placeholder="e.g. React, Node.js, MongoDB"
             />
-            <div className="space-y-2">
-              <label className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                Message (optional)
-              </label>
-              <textarea
-                rows={4}
-                placeholder="Add a personal message to the candidate…"
-                className="w-full resize-none rounded-xl border border-transparent bg-gray-100 px-4 py-3 text-[15px] text-gray-900 outline-none transition-all duration-200 placeholder:text-gray-500 focus:border-orange-500 focus:bg-white focus:ring-[12px] focus:ring-orange-50"
-                {...message.bind}
-              />
-            </div>
+            <TextAreaField
+              label="Message"
+              hook={message}
+              rows={4}
+              hint="Optional. Tell the candidate why they are a good fit."
+              placeholder="Add a personal message to the candidate…"
+            />
 
-            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowRequestModal(false);
-                  resetForm();
-                }}
-                className="h-12 rounded-full bg-gray-100 px-6 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-              >
+            <div className="flex flex-col-reverse gap-2 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
+              <button type="button" onClick={closeRequest} className={btn.secondary}>
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={sending}
-                className="h-12 rounded-full bg-gray-900 px-6 text-sm font-semibold text-white transition-all duration-200 hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {sending ? "Sending…" : "Send Request"}
+              <button type="submit" disabled={sending} className={btn.primary}>
+                <Send className="h-4 w-4" />
+                {sending ? "Sending…" : "Send request"}
               </button>
             </div>
           </form>

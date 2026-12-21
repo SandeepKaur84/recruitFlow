@@ -26,3 +26,8 @@
 .primary-bg {
   @apply bg-linear-to-br from-white/60 via-white/80 to-white/70 rounded-xl border border-gray-200/70;
 }
+/* Grid cells may shrink below their content width, so long text truncates
+   instead of pushing cards off-screen on mobile. */
+.grid > * {
+  min-width: 0;
+}

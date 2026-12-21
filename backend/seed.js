@@ -760,6 +760,43 @@ async function seed() {
   console.log("Job Applications created: 12 (accepted×2, pending×6, rejected×4)");
 
   // ══════════════════════════════════════════════════════════════════════════
+  // BACKDATE createdAt so the UI shows a realistic timeline
+  // (Mongoose timestamps would otherwise stamp everything as "today").
+  // Writes go through the raw collection so timestamps aren't re-applied.
+  // ══════════════════════════════════════════════════════════════════════════
+  const DAY = 86_400_000;
+  const backdate = async (Model, pick) => {
+    const docs = await Model.find({}).lean();
+    await Promise.all(
+      docs.map((doc, i) => {
+        const { createdAt, updatedAt } = pick(doc, i);
+        return Model.collection.updateOne(
+          { _id: doc._id },
+          { $set: { createdAt, updatedAt: updatedAt || createdAt } }
+        );
+      })
+    );
+  };
+
+  await backdate(Company, (_, i) => ({ createdAt: daysAgo(400 - i * 20) }));
+  await backdate(User, (u, i) => ({
+    createdAt: u.role === "admin" ? daysAgo(420) : u.role === "recruiter" ? daysAgo(300 - i * 7) : daysAgo(180 - i * 6),
+  }));
+  // Requests: sent a few days before they were answered; pending ones sent recently.
+  await backdate(RecruitmentRequest, (r, i) => ({
+    createdAt: r.respondedAt ? new Date(new Date(r.respondedAt).getTime() - (3 + (i % 4)) * DAY) : daysAgo(1 + (i % 6)),
+    updatedAt: r.respondedAt || undefined,
+  }));
+  // Applications: submitted a few days before review; pending ones recently.
+  await backdate(JobApplication, (a, i) => ({
+    createdAt: a.reviewedAt ? new Date(new Date(a.reviewedAt).getTime() - (4 + (i % 5)) * DAY) : daysAgo(1 + (i % 9)),
+    updatedAt: a.reviewedAt || undefined,
+  }));
+  await backdate(HiringHistory, (h) => ({ createdAt: h.hiredAt || daysAgo(30) }));
+  await backdate(EmploymentHistory, (e) => ({ createdAt: e.date || daysAgo(30) }));
+  console.log("Backdated createdAt for a realistic timeline");
+
+  // ══════════════════════════════════════════════════════════════════════════
   // SUMMARY
   // ══════════════════════════════════════════════════════════════════════════
   console.log("");

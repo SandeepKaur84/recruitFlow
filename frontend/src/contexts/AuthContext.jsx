@@ -3,6 +3,7 @@ import api from "../services/api";
 
 const AuthContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
@@ -15,7 +16,7 @@ export const AuthProvider = ({ children }) => {
       const verifiedUser = res?.data?.user || null;
       setUser(verifiedUser);
       return verifiedUser;
-    } catch (error) {
+    } catch {
       setUser(null);
       return null;
     } finally {
@@ -47,7 +48,7 @@ export const AuthProvider = ({ children }) => {
       const freshUser = res?.data?.user || null;
       setUser(freshUser);
       return freshUser;
-    } catch (error) {
+    } catch {
       setUser(null);
       return null;
     }
@@ -56,7 +57,8 @@ export const AuthProvider = ({ children }) => {
   const logout = async () => {
     try {
       await api.post("/auth/logout");
-    } catch (error) {
+    } catch {
+      // ignore network errors; we clear the session locally anyway
     } finally {
       setUser(null);
     }

@@ -1,14 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Building2,
   CheckCircle2,
-  Loader2,
   Plus,
+  Power,
   RefreshCw,
   Shield,
   UserRound,
   Users as UsersIcon,
-  X,
-  XCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
@@ -20,8 +19,15 @@ import SearchFilterBar from "../components/SearchFilterBar";
 import { InputField, SelectField } from "../components/FormFields";
 import StatCard from "../components/StatCard";
 import EmptyState from "../components/EmptyState";
+import LoadingState from "../components/LoadingState";
+import PageHeader from "../components/PageHeader";
+import StatusBadge from "../components/StatusBadge";
+import Avatar from "../components/Avatar";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { btn, card, metaLabel } from "../components/ui";
 
 const ROLE_OPTIONS = ["admin", "recruiter", "user"];
+const ROLE_LABELS = ["Admin", "Recruiter", "Candidate"];
 
 const Users = () => {
   const { user: currentUser } = useAuth();
@@ -45,8 +51,19 @@ const Users = () => {
 
   const filterConfig = useMemo(
     () => [
-      { key: "role", label: "Role", type: "select", options: ROLE_OPTIONS },
-      { key: "isActive", label: "Active", type: "bool" },
+      {
+        key: "role",
+        label: "Roles",
+        type: "select",
+        options: ROLE_OPTIONS,
+        optionLabels: ROLE_LABELS,
+      },
+      {
+        key: "isActive",
+        label: "Statuses",
+        type: "bool",
+        boolLabels: { true: "Active", false: "Inactive" },
+      },
     ],
     [],
   );
@@ -162,326 +179,319 @@ const Users = () => {
     }
   };
 
+  // User whose account the admin is about to deactivate
+  const [deactivateTarget, setDeactivateTarget] = useState(null);
+
+  const requestToggle = (item) => {
+    if (item.isActive) setDeactivateTarget(item);
+    else handleStatusToggle(item._id, item.isActive);
+  };
+
+  const confirmDeactivate = async () => {
+    if (!deactivateTarget) return;
+    await handleStatusToggle(deactivateTarget._id, deactivateTarget.isActive);
+    setDeactivateTarget(null);
+  };
+
   const stats = useMemo(
     () => ({
       total: users.length,
       active: users.filter((u) => u.isActive).length,
       admins: users.filter((u) => u.role === "admin").length,
       recruiters: users.filter((u) => u.role === "recruiter").length,
+      candidates: users.filter((u) => u.role === "user").length,
     }),
     [users],
   );
 
-  const roleBadge = (r) => {
-    const base =
-      "inline-flex rounded-full px-3 py-1.5 text-xs font-semibold capitalize";
-    switch (r) {
-      case "admin":
-        return `${base} bg-orange-100 text-orange-600`;
-      case "recruiter":
-        return `${base} bg-green-100 text-green-700`;
-      default:
-        return `${base} bg-gray-100 text-gray-700`;
-    }
+  const isSelf = (item) => currentUser?._id === item._id;
+
+  // What the "Company" column means differs by role.
+  const companyInfo = (item) => {
+    if (item.role === "recruiter")
+      return { label: "Recruits for", value: item.company?.name };
+    if (item.role === "user" && item.isCurrentlyHired)
+      return { label: "Works at", value: item.currentCompany?.name };
+    return null;
   };
+
+  const ToggleButton = ({ item, full = false }) => {
+    const busy = busyId === item._id;
+    if (isSelf(item)) {
+      return (
+        <span className="text-xs text-gray-400" title="You can't deactivate your own account">
+          This is you
+        </span>
+      );
+    }
+    return (
+      <button
+        onClick={() => requestToggle(item)}
+        disabled={busy}
+        className={`${item.isActive ? btn.dangerOutline : btn.success} h-9 ${
+          full ? "w-full" : ""
+        }`}
+      >
+        <Power className="h-4 w-4" />
+        {busy ? "Updating…" : item.isActive ? "Deactivate" : "Activate"}
+      </button>
+    );
+  };
+
+  const NameCell = ({ item }) => (
+    <div className="flex min-w-0 items-center gap-3">
+      <Avatar name={item.name} />
+      <div className="min-w-0">
+        <p className="truncate font-semibold text-gray-900">
+          {item.name}
+          {isSelf(item) && (
+            <span className="ml-1.5 text-xs font-normal text-gray-500">
+              (you)
+            </span>
+          )}
+        </p>
+        <p className="truncate text-sm text-gray-500">{item.email}</p>
+      </div>
+    </div>
+  );
 
   return (
     <section className="space-y-6 pb-10">
-      <div className="group rounded-xl border-2 border-gray-100 bg-white p-5 shadow-lg transition-all duration-200 hover:border-orange-200 hover:shadow-xl md:p-6">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-              Team
-            </p>
-            <h1 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-              Users
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm text-gray-500">
-              Manage admins, recruiters, and candidates.
-            </p>
-          </div>
-
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+      <PageHeader
+        icon={Shield}
+        title="Manage Users"
+        description="See everyone on the platform, add recruiter accounts, and turn access on or off. Deactivated users can't log in."
+        actions={
+          <>
             <button
               onClick={() => fetchUsers(true)}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gray-100 px-5 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white sm:w-auto"
+              disabled={refreshing}
+              className={btn.secondary}
             >
               <RefreshCw
                 className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
               />
               Refresh
             </button>
-
-            <button
-              onClick={openCreateRecruiter}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gray-900 px-5 text-sm font-semibold text-white transition-all duration-200 hover:bg-black sm:w-auto"
-            >
+            <button onClick={openCreateRecruiter} className={btn.primary}>
               <Plus className="h-4 w-4" />
               Add Recruiter
             </button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            title="Total"
-            value={stats.total}
-            subtitle="All users"
-            icon={UsersIcon}
-          />
-          <StatCard
-            title="Active"
-            value={stats.active}
-            subtitle="Currently active"
-            icon={CheckCircle2}
-          />
-          <StatCard
-            title="Admins"
-            value={stats.admins}
-            subtitle="Admin accounts"
-            icon={Shield}
-          />
-          <StatCard
-            title="Recruiters"
-            value={stats.recruiters}
-            subtitle="Recruiter accounts"
-            icon={UserRound}
-          />
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          title="Total users"
+          value={stats.total}
+          subtitle={`${stats.admins} admin${stats.admins === 1 ? "" : "s"} included`}
+          icon={UsersIcon}
+          tone="orange"
+        />
+        <StatCard
+          title="Active accounts"
+          value={stats.active}
+          subtitle={`${stats.total - stats.active} deactivated`}
+          icon={CheckCircle2}
+          tone="green"
+        />
+        <StatCard
+          title="Recruiters"
+          value={stats.recruiters}
+          subtitle="Hire on behalf of companies"
+          icon={Building2}
+          tone="blue"
+        />
+        <StatCard
+          title="Candidates"
+          value={stats.candidates}
+          subtitle="Looking for or holding jobs"
+          icon={UserRound}
+          tone="violet"
+        />
       </div>
 
-      <div className="rounded-xl border-2 border-gray-100 bg-white p-5 shadow-lg transition-all duration-200 hover:border-orange-200 hover:shadow-xl md:p-6">
-        <SearchFilterBar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          filters={filterConfig}
-          activeFilters={activeFilters}
-          onFilterChange={setFilter}
-          onClearFilters={clearFilters}
-          resultCount={resultCount}
-          hasActiveFilters={hasActiveFilters}
-          searchPlaceholder="Search by name or email…"
-        />
+      <SearchFilterBar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        filters={filterConfig}
+        activeFilters={activeFilters}
+        onFilterChange={setFilter}
+        onClearFilters={clearFilters}
+        resultCount={resultCount}
+        hasActiveFilters={hasActiveFilters}
+        searchPlaceholder="Search by name or email…"
+      />
 
-        {loading ? (
-          <div className="flex min-h-[40vh] items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
-          </div>
-        ) : filteredData.length === 0 ? (
-          <EmptyState text="No users found." />
-        ) : (
-          <>
-            {/* Desktop Table */}
-            <div className="mt-5 hidden overflow-x-auto rounded-xl border-2 border-gray-100 md:block">
-              <table className="min-w-full">
-                <thead className="border-b border-gray-100 bg-gray-50">
-                  <tr>
-                    <th className="px-5 py-4 text-left text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                      User
-                    </th>
-                    <th className="px-5 py-4 text-left text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                      Role
-                    </th>
-                    <th className="px-5 py-4 text-left text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                      Company
-                    </th>
-                    <th className="px-5 py-4 text-left text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                      Status
-                    </th>
-                    <th className="px-5 py-4 text-right text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                      Actions
-                    </th>
+      {loading ? (
+        <LoadingState text="Loading users…" />
+      ) : filteredData.length === 0 ? (
+        <EmptyState
+          icon={UsersIcon}
+          title={users.length === 0 ? "No users yet" : "No users match"}
+          description={
+            users.length === 0
+              ? "Add a recruiter to get started. Candidates appear here once they sign up."
+              : "Try a different name or email, or clear the filters."
+          }
+          action={
+            users.length === 0 ? (
+              <button onClick={openCreateRecruiter} className={btn.primary}>
+                <Plus className="h-4 w-4" />
+                Add Recruiter
+              </button>
+            ) : (
+              <button onClick={clearFilters} className={btn.secondary}>
+                Clear filters
+              </button>
+            )
+          }
+        />
+      ) : (
+        <>
+          {/* Desktop table */}
+          <div className={`${card} hidden overflow-hidden md:block`}>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-left">
+                <thead className="border-b border-gray-200 bg-gray-50">
+                  <tr className="text-sm font-semibold text-gray-600">
+                    <th scope="col" className="px-5 py-3">User</th>
+                    <th scope="col" className="px-5 py-3">Role</th>
+                    <th scope="col" className="px-5 py-3">Company</th>
+                    <th scope="col" className="px-5 py-3">Account</th>
+                    <th scope="col" className="px-5 py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="bg-white">
-                  {filteredData.map((item) => (
-                    <tr
-                      key={item._id}
-                      className="border-b border-gray-100 align-top last:border-b-0"
-                    >
-                      <td className="px-5 py-5">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
-                            <UserRound className="h-4 w-4" />
-                          </div>
-                          <div>
-                            <p className="font-semibold text-gray-900">
-                              {item.name}
-                              {currentUser?._id === item._id && (
-                                <span className="ml-1.5 text-xs font-normal text-gray-500">
-                                  (you)
-                                </span>
-                              )}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              {item.email}
-                            </p>
-                            {item.role === "user" && item.isCurrentlyHired && (
-                              <span className="mt-1.5 inline-flex rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-semibold text-orange-700">
-                                Hired · {item.currentCompany?.name || "—"}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-5">
-                        <span className={roleBadge(item.role)}>
-                          {item.role}
-                        </span>
-                      </td>
-                      <td className="px-5 py-5">
-                        <p className="text-sm text-gray-600">
-                          {item.company?.name || "—"}
-                        </p>
-                      </td>
-                      <td className="px-5 py-5">
-                        <div className="space-y-2">
-                          <span
-                            className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ${
-                              item.isActive
-                                ? "bg-green-100 text-green-700"
-                                : "bg-gray-100 text-gray-500"
-                            }`}
-                          >
-                            {item.isActive ? "Active" : "Inactive"}
-                          </span>
-                          <button
-                            onClick={() =>
-                              handleStatusToggle(item._id, item.isActive)
-                            }
-                            disabled={
-                              busyId === item._id ||
-                              currentUser?._id === item._id
-                            }
-                            className="inline-flex h-10 items-center rounded-full bg-gray-100 px-4 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            {busyId === item._id
-                              ? "Updating..."
-                              : item.isActive
-                                ? "Deactivate"
-                                : "Activate"}
-                          </button>
-                        </div>
-                      </td>
-                      <td className="px-5 py-5 text-right">
-                        {/* No edit endpoint for admin to change user details, only status */}
-                      </td>
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-gray-100">
+                  {filteredData.map((item) => {
+                    const info = companyInfo(item);
+                    return (
+                      <tr
+                        key={item._id}
+                        className={`transition hover:bg-orange-50/40 ${
+                          item.isActive ? "" : "bg-gray-50/60"
+                        }`}
+                      >
+                        <td className="max-w-[320px] px-5 py-4">
+                          <NameCell item={item} />
+                        </td>
+                        <td className="px-5 py-4">
+                          <StatusBadge status={item.role} />
+                        </td>
+                        <td className="px-5 py-4">
+                          {info?.value ? (
+                            <div>
+                              <p className="text-xs text-gray-500">{info.label}</p>
+                              <p className="text-sm font-medium text-gray-900">
+                                {info.value}
+                              </p>
+                            </div>
+                          ) : item.role === "user" ? (
+                            <StatusBadge status="available" />
+                          ) : (
+                            <span className="text-sm text-gray-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-5 py-4">
+                          <StatusBadge
+                            status={item.isActive ? "active" : "inactive"}
+                          />
+                        </td>
+                        <td className="px-5 py-4 text-right">
+                          <ToggleButton item={item} />
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-
-            {/* Mobile Cards */}
-            <div className="mt-5 space-y-3 md:hidden">
-              {filteredData.map((item) => (
-                <div
-                  key={item._id}
-                  className="rounded-xl border-2 border-gray-100 bg-white p-4 shadow-lg transition-all duration-200 hover:border-orange-200 hover:shadow-xl"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
-                        <UserRound className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="text-base font-semibold text-gray-900">
-                          {item.name}
-                          {currentUser?._id === item._id && (
-                            <span className="ml-1.5 text-xs font-normal text-gray-500">
-                              (you)
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-sm text-gray-500">{item.email}</p>
-                        {item.role === "user" && item.isCurrentlyHired && (
-                          <span className="mt-1.5 inline-flex rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-semibold text-orange-700">
-                            Hired · {item.currentCompany?.name || "—"}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <span className={roleBadge(item.role)}>{item.role}</span>
-                  </div>
-                  <div className="mt-3 flex items-center justify-between">
-                    <span
-                      className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ${
-                        item.isActive
-                          ? "bg-green-100 text-green-700"
-                          : "bg-gray-100 text-gray-500"
-                      }`}
-                    >
-                      {item.isActive ? "Active" : "Inactive"}
-                    </span>
-                    <button
-                      onClick={() =>
-                        handleStatusToggle(item._id, item.isActive)
-                      }
-                      disabled={
-                        busyId === item._id || currentUser?._id === item._id
-                      }
-                      className="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {item.isActive ? "Deactivate" : "Activate"}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      {showFormModal && (
-        <Modal onClose={() => setShowFormModal(false)} wide>
-          <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-5">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                Recruiter account
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-                Create Recruiter
-              </h2>
-            </div>
-            <button
-              onClick={() => setShowFormModal(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
           </div>
 
-          <form onSubmit={handleSave} className="mt-6 space-y-5">
+          {/* Mobile cards */}
+          <div className="space-y-3 md:hidden">
+            {filteredData.map((item) => {
+              const info = companyInfo(item);
+              return (
+                <div key={item._id} className={`${card} p-4`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <NameCell item={item} />
+                    <StatusBadge status={item.role} />
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <div>
+                      <p className={metaLabel}>Account</p>
+                      <div className="mt-1">
+                        <StatusBadge
+                          status={item.isActive ? "active" : "inactive"}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <p className={metaLabel}>{info?.label || "Company"}</p>
+                      <p className="mt-1 truncate text-sm font-medium text-gray-900">
+                        {info?.value ||
+                          (item.role === "user" ? "Open to work" : "—")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 border-t border-gray-100 pt-3">
+                    <ToggleButton item={item} full />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {showFormModal && (
+        <Modal
+          onClose={() => setShowFormModal(false)}
+          wide
+          title="Add a recruiter"
+          description="Recruiters log in with these details and send job requests to candidates on behalf of one company."
+        >
+          <form onSubmit={handleSave} className="space-y-5">
             <div className="grid gap-4 md:grid-cols-2">
               <InputField
-                label="Name"
+                label="Full name"
+                required
                 hook={name}
                 error={formErrors.name}
-                placeholder="Rahul"
+                placeholder="e.g. Rahul Kapoor"
+                autoFocus
               />
               <InputField
                 label="Email"
+                required
                 hook={email}
                 error={formErrors.email}
                 type="email"
-                placeholder="rahul@test.com"
+                placeholder="rahul@company.com"
+                hint="They will use this to log in."
               />
               <InputField
-                label="Password"
+                label="Temporary password"
+                required
                 hook={password}
                 error={formErrors.password}
                 type="password"
-                placeholder="Min. 6 characters"
+                placeholder="At least 6 characters"
+                hint="Share it with the recruiter securely."
               />
               <SelectField
                 label="Company"
+                required
                 hook={companyId}
                 options={companies.map((c) => ({
                   label: c.name,
                   value: c._id,
                 }))}
                 error={formErrors.companyId}
-                placeholder="Select company"
+                placeholder="Select a company"
+                hint="The company this recruiter hires for."
               />
             </div>
 
@@ -489,20 +499,28 @@ const Users = () => {
               <button
                 type="button"
                 onClick={() => setShowFormModal(false)}
-                className="h-12 rounded-full bg-gray-100 px-6 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
+                className={btn.secondary}
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="h-12 rounded-full bg-gray-900 px-6 text-sm font-semibold text-white transition-all duration-200 hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {saving ? "Creating…" : "Create Recruiter"}
+              <button type="submit" disabled={saving} className={btn.primary}>
+                {saving ? "Creating…" : "Create recruiter"}
               </button>
             </div>
           </form>
         </Modal>
+      )}
+
+      {deactivateTarget && (
+        <ConfirmDialog
+          title={`Deactivate ${deactivateTarget.name}?`}
+          message={`${deactivateTarget.name} won't be able to sign in until you activate the account again. Their history is kept.`}
+          confirmLabel="Deactivate account"
+          tone="danger"
+          loading={busyId === deactivateTarget._id}
+          onCancel={() => setDeactivateTarget(null)}
+          onConfirm={confirmDeactivate}
+        />
       )}
     </section>
   );

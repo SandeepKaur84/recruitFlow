@@ -1,117 +1,126 @@
 import React from "react";
-import { Search, X, SlidersHorizontal } from "lucide-react";
+import { Search, X } from "lucide-react";
 
+const prettify = (v) =>
+  String(v)
+    .replace(/[_-]/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
+/**
+ * Search box + dropdown filters + result count.
+ * Accepts both `placeholder`/`searchPlaceholder` and `onClear`/`onClearFilters`.
+ */
 const SearchFilterBar = ({
   searchQuery = "",
   onSearchChange,
-  placeholder = "Search",
+  placeholder,
+  searchPlaceholder,
   filters = [],
   activeFilters = {},
   onFilterChange,
   onClear,
+  onClearFilters,
   hasActiveFilters = false,
   resultCount,
   className = "",
 }) => {
-  const hasFilters = filters.length > 0;
+  const clear = onClear || onClearFilters;
+  const ph = searchPlaceholder || placeholder || "Search…";
+  const showClear = hasActiveFilters || !!searchQuery;
+
+  const selectCls = (active) =>
+    `h-10 rounded-lg border px-3 pr-8 text-sm font-medium outline-none transition focus:ring-4 focus:ring-orange-100 ${
+      active
+        ? "border-orange-300 bg-orange-50 text-orange-800"
+        : "border-gray-300 bg-white text-gray-800 hover:border-gray-400"
+    }`;
 
   return (
-    <div className={`flex flex-col gap-3 ${className}`}>
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={placeholder}
-            className="h-10 w-full rounded-xl border border-transparent bg-gray-100 pl-11 pr-10 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-500 focus:border-orange-500 focus:bg-white focus:ring-8 focus:ring-orange-50"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => onSearchChange("")}
-              className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white text-gray-900 transition hover:bg-gray-900 hover:text-white"
-              aria-label="Clear search"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
+    <div
+      className={`flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-center ${className}`}
+    >
+      <div className="relative min-w-0 flex-1 sm:min-w-[260px]">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => onSearchChange?.(e.target.value)}
+          placeholder={ph}
+          aria-label={ph}
+          className="h-10 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-9 text-[15px] text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:ring-4 focus:ring-orange-100 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => onSearchChange?.("")}
+            className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
+            aria-label="Clear search"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
 
-        {hasFilters && (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-900">
-              <SlidersHorizontal className="h-4 w-4" />
-            </div>
+      {filters.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {filters.map((filter) => {
+            const currentVal = activeFilters[filter.key] ?? "";
+            const isActive = currentVal !== "";
 
-            {filters.map((filter) => {
-              const currentVal = activeFilters[filter.key] ?? "";
-              const isActive = currentVal !== "";
-
-              if (filter.type === "bool") {
-                const trueLabel = filter.boolLabels?.true ?? "Yes";
-                const falseLabel = filter.boolLabels?.false ?? "No";
-
-                return (
-                  <select
-                    key={filter.key}
-                    value={String(currentVal)}
-                    onChange={(e) =>
-                      onFilterChange(
-                        filter.key,
-                        e.target.value === "" ? "" : e.target.value
-                      )
-                    }
-                    className={`h-10 rounded-full px-4 text-sm font-medium outline-none transition ${
-                      isActive
-                        ? "border border-orange-500 bg-orange-500 text-white"
-                        : "border border-gray-200 bg-white text-gray-900"
-                    }`}
-                  >
-                    <option value="">{filter.label}</option>
-                    <option value="true">{trueLabel}</option>
-                    <option value="false">{falseLabel}</option>
-                  </select>
-                );
-              }
-
+            if (filter.type === "bool") {
               return (
                 <select
                   key={filter.key}
-                  value={currentVal}
-                  onChange={(e) => onFilterChange(filter.key, e.target.value)}
-                  className={`h-10 rounded-full px-4 text-sm font-medium outline-none transition ${
-                    isActive
-                      ? "border border-orange-500 bg-orange-500 text-white"
-                      : "border border-gray-200 bg-white text-gray-900"
-                  }`}
+                  aria-label={filter.label}
+                  value={String(currentVal)}
+                  onChange={(e) => onFilterChange?.(filter.key, e.target.value)}
+                  className={selectCls(isActive)}
                 >
-                  <option value="">{filter.label}</option>
-                  {(filter.options ?? []).map((opt, i) => (
-                    <option key={opt} value={opt}>
-                      {filter.optionLabels?.[i] ?? opt}
-                    </option>
-                  ))}
+                  <option value="">All · {filter.label}</option>
+                  <option value="true">{filter.boolLabels?.true ?? "Yes"}</option>
+                  <option value="false">{filter.boolLabels?.false ?? "No"}</option>
                 </select>
               );
-            })}
-          </div>
-        )}
+            }
 
+            return (
+              <select
+                key={filter.key}
+                aria-label={filter.label}
+                value={currentVal}
+                onChange={(e) => onFilterChange?.(filter.key, e.target.value)}
+                className={selectCls(isActive)}
+              >
+                <option value="">All · {filter.label}</option>
+                {(filter.options ?? []).map((opt, i) => (
+                  <option key={opt} value={opt}>
+                    {filter.optionLabels?.[i] ?? prettify(opt)}
+                  </option>
+                ))}
+              </select>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="flex items-center gap-3 sm:ml-auto">
         {resultCount !== undefined && (
-          <span className="ml-auto whitespace-nowrap text-sm text-gray-600">
-            {resultCount} result{resultCount !== 1 ? "s" : ""}
+          <span className="whitespace-nowrap text-sm text-gray-600" aria-live="polite">
+            <span className="font-semibold text-gray-900">{resultCount}</span> result
+            {resultCount !== 1 ? "s" : ""}
           </span>
         )}
-
-        {hasActiveFilters && (
+        {showClear && clear && (
           <button
-            onClick={onClear}
-            className="flex h-10 items-center gap-2 rounded-full bg-gray-100 px-4 text-sm font-medium text-gray-900 transition hover:bg-gray-900 hover:text-white"
-            aria-label="Clear all filters"
+            type="button"
+            onClick={() => {
+              clear();
+              onSearchChange?.("");
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
           >
             <X className="h-3.5 w-3.5" />
-            Clear
+            Clear filters
           </button>
         )}
       </div>

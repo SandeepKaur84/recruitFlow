@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Briefcase,
   Building2,
-  Loader2,
   LogOut,
   Pencil,
   Plus,
+  Power,
   RefreshCw,
   Send,
   UserX,
   Users,
-  X,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
@@ -18,8 +18,15 @@ import useInput from "../hooks/useInput";
 import useSearchFilter from "../hooks/useSearchFilter";
 import Modal from "../components/Modal";
 import SearchFilterBar from "../components/SearchFilterBar";
-import { InputField } from "../components/FormFields";
+import { InputField, TextAreaField, Field, textAreaClass } from "../components/FormFields";
 import EmptyState from "../components/EmptyState";
+import LoadingState from "../components/LoadingState";
+import PageHeader from "../components/PageHeader";
+import StatusBadge from "../components/StatusBadge";
+import StatCard from "../components/StatCard";
+import Avatar from "../components/Avatar";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { btn, cardHover, metaLabel } from "../components/ui";
 
 const Companies = () => {
   const { role, user, refreshUser } = useAuth();
@@ -56,6 +63,10 @@ const Companies = () => {
   const [firingCompany, setFiringCompany] = useState(null);
   const [fireReason, setFireReason] = useState("");
   const [firing, setFiring] = useState(false);
+
+  // Company whose active/inactive status the admin is about to change
+  const [toggleTarget, setToggleTarget] = useState(null);
+  const [toggling, setToggling] = useState(false);
 
   useEffect(() => {
     if (role === "user") {
@@ -236,6 +247,14 @@ const Companies = () => {
     }
   };
 
+  const confirmStatusToggle = async () => {
+    if (!toggleTarget) return;
+    setToggling(true);
+    await handleStatusToggle(toggleTarget._id, toggleTarget.isActive);
+    setToggling(false);
+    setToggleTarget(null);
+  };
+
   const openResignModal = (company) => {
     setResigningCompany(company);
     setResignReason("");
@@ -287,63 +306,107 @@ const Companies = () => {
     }
   };
 
+  const isAdmin = role === "admin";
+  const activeCount = companies.filter((c) => c.isActive).length;
+  const employeeCount = companies.reduce(
+    (sum, c) => sum + (c.employees?.length || 0),
+    0,
+  );
+
+  const canFireAt = (company) =>
+    role === "admin" ||
+    (role === "recruiter" && String(user?.company) === String(company._id));
+
   return (
     <section className="space-y-6 pb-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-            Directory
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-            Companies
-          </h1>
-          <p className="mt-2 text-sm text-gray-500">
-            {role === "admin"
-              ? "Manage partner organisations for recruitment."
-              : "Browse companies and apply for available opportunities."}
-          </p>
-        </div>
-
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <button
-            onClick={() => fetchCompanies(true)}
-            disabled={refreshing}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-gray-100 px-4 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-            />
-            Refresh
-          </button>
-
-          {role === "admin" && (
+      <PageHeader
+        icon={Building2}
+        title={isAdmin ? "Companies" : "Browse Companies"}
+        description={
+          isAdmin
+            ? "Add and manage the partner companies that recruiters hire for. Inactive companies are hidden from candidates."
+            : "Find a company you'd like to work for and send them a job application."
+        }
+        actions={
+          <>
             <button
-              onClick={openCreate}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white transition-all duration-200 hover:bg-black"
+              onClick={() => fetchCompanies(true)}
+              disabled={refreshing}
+              className={btn.secondary}
             >
-              <Plus className="h-4 w-4" />
-              Add Company
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              />
+              Refresh
             </button>
-          )}
+            {isAdmin && (
+              <button onClick={openCreate} className={btn.primary}>
+                <Plus className="h-4 w-4" />
+                Add Company
+              </button>
+            )}
+          </>
+        }
+      />
+
+      {isAdmin && !loading && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatCard
+            title="Total companies"
+            value={companies.length}
+            subtitle="All partner companies"
+            icon={Building2}
+            tone="orange"
+          />
+          <StatCard
+            title="Active"
+            value={activeCount}
+            subtitle="Visible to candidates"
+            icon={Power}
+            tone="green"
+          />
+          <StatCard
+            title="Employees placed"
+            value={employeeCount}
+            subtitle="Currently working at these companies"
+            icon={Users}
+            tone="blue"
+          />
         </div>
-      </div>
+      )}
 
       {role === "user" && isHired && (
-        <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-200 text-green-700">
-            <Building2 className="h-4 w-4" />
+        <div className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+              <Briefcase className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-semibold text-emerald-900">
+                You are currently employed
+              </p>
+              <p className="text-sm text-emerald-800">
+                {user?.currentJobTitle && (
+                  <span className="font-medium">{user.currentJobTitle}</span>
+                )}
+                {user?.currentJobTitle && hiredCompany && " at "}
+                {hiredCompany && (
+                  <span className="font-medium">{hiredCompany.name}</span>
+                )}
+                {!hiredCompany && hiredCompanyId && " · Your employer"}
+                . To apply elsewhere, resign from your current job first.
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="font-semibold">Currently Employed</p>
-            <p className="text-xs text-green-700">
-              {user?.currentJobTitle && (
-                <span className="font-medium">{user.currentJobTitle}</span>
-              )}
-              {user?.currentJobTitle && hiredCompany && " · "}
-              {hiredCompany && hiredCompany.name}
-              {!hiredCompany && hiredCompanyId && " · Your employer"}
-            </p>
-          </div>
+          {hiredCompany && (
+            <button
+              onClick={() => openResignModal(hiredCompany)}
+              className={btn.dangerOutline}
+            >
+              <LogOut className="h-4 w-4" />
+              Resign
+            </button>
+          )}
         </div>
       )}
 
@@ -356,196 +419,230 @@ const Companies = () => {
         onClearFilters={clearFilters}
         resultCount={resultCount}
         hasActiveFilters={hasActiveFilters}
-        searchPlaceholder="Search companies…"
+        searchPlaceholder="Search companies by name…"
       />
 
       {loading ? (
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
-        </div>
+        <LoadingState text="Loading companies…" />
       ) : filteredData.length === 0 ? (
-        <EmptyState text="No companies found." />
+        <EmptyState
+          icon={Building2}
+          title={
+            companies.length === 0 ? "No companies yet" : "No companies match"
+          }
+          description={
+            companies.length === 0
+              ? isAdmin
+                ? "Add your first partner company so recruiters can start hiring for it."
+                : "There are no companies to apply to right now. Please check back later."
+              : "Try a different name or clear the filters."
+          }
+          action={
+            companies.length === 0 && isAdmin ? (
+              <button onClick={openCreate} className={btn.primary}>
+                <Plus className="h-4 w-4" />
+                Add Company
+              </button>
+            ) : hasActiveFilters ? (
+              <button onClick={clearFilters} className={btn.secondary}>
+                Clear filters
+              </button>
+            ) : null
+          }
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filteredData.map((company) => (
-            <div
-              key={company._id}
-              className="group flex flex-col rounded-xl border-2 border-gray-100 bg-white p-6 shadow-lg transition-all duration-200 hover:border-orange-200 hover:shadow-xl"
-            >
-              <div className="mb-3 flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500">
-                  <Building2 className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-[15px] font-semibold text-gray-900">
-                    {company.name}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {company.isActive ? "Active" : "Inactive"}
-                  </p>
-                </div>
-              </div>
+          {filteredData.map((company) => {
+            const isMyEmployer =
+              role === "user" && String(company._id) === hiredCompanyId;
 
-              {company.recruiters?.length > 0 && (
-                <div className="mb-3 flex flex-wrap gap-1">
-                  {company.recruiters.map((r) => (
-                    <span
-                      key={r._id}
-                      title={r.email}
-                      className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700"
-                    >
-                      <Users className="h-3 w-3" />
-                      {r.name}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {(role === "admin" || role === "recruiter") &&
-                company.employees?.length > 0 && (
-                  <div className="mb-3 rounded-xl border border-gray-100 bg-gray-50 p-3">
-                    <p className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-gray-400">
-                      Employees ({company.employees.length})
-                    </p>
-                    <div className="space-y-2">
-                      {company.employees.map((emp) => (
-                        <div
-                          key={emp._id}
-                          className="flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-semibold text-gray-900">
-                              {emp.name}
-                            </p>
-                            <p className="truncate text-xs text-gray-500">
-                              {emp.currentJobTitle || "—"}
-                            </p>
-                          </div>
-
-                          {(role === "admin" ||
-                            (role === "recruiter" &&
-                              String(user?.company) ===
-                                String(company._id))) && (
-                            <button
-                              onClick={() => openFireModal(emp, company)}
-                              className="flex shrink-0 items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100"
-                            >
-                              <UserX className="h-3 w-3" />
-                              Fire
-                            </button>
-                          )}
-                        </div>
-                      ))}
+            return (
+              <article
+                key={company._id}
+                className={`${cardHover} flex flex-col p-5 ${
+                  isMyEmployer ? "ring-2 ring-emerald-300" : ""
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+                      <Building2 className="h-5 w-5" />
                     </div>
+                    <h3 className="truncate text-base font-semibold text-gray-900">
+                      {company.name}
+                    </h3>
+                  </div>
+                  {isMyEmployer ? (
+                    <StatusBadge status="hired" label="Your employer" />
+                  ) : role !== "user" ? (
+                    <StatusBadge
+                      status={company.isActive ? "active" : "inactive"}
+                    />
+                  ) : null}
+                </div>
+
+                <div className="mt-4 space-y-4">
+                  <div>
+                    <p className={metaLabel}>
+                      Recruiters ({company.recruiters?.length || 0})
+                    </p>
+                    {company.recruiters?.length > 0 ? (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {company.recruiters.map((r) => (
+                          <span
+                            key={r._id}
+                            title={r.email}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 py-0.5 pl-0.5 pr-2.5 text-xs font-medium text-gray-700"
+                          >
+                            <Avatar name={r.name} size="sm" />
+                            {r.name}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-sm text-gray-500">
+                        No recruiters assigned yet
+                      </p>
+                    )}
+                  </div>
+
+                  {(role === "admin" || role === "recruiter") && (
+                    <div>
+                      <p className={metaLabel}>
+                        Current employees ({company.employees?.length || 0})
+                      </p>
+                      {company.employees?.length > 0 ? (
+                        <ul className="mt-1.5 divide-y divide-gray-100 rounded-xl border border-gray-200">
+                          {company.employees.map((emp) => (
+                            <li
+                              key={emp._id}
+                              className="flex items-center justify-between gap-2 px-3 py-2"
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <Avatar name={emp.name} size="sm" />
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-medium text-gray-900">
+                                    {emp.name}
+                                  </p>
+                                  <p className="truncate text-xs text-gray-500">
+                                    {emp.currentJobTitle || "No job title"}
+                                  </p>
+                                </div>
+                              </div>
+                              {canFireAt(company) && (
+                                <button
+                                  onClick={() => openFireModal(emp, company)}
+                                  title={`Remove ${emp.name} from ${company.name}`}
+                                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                                >
+                                  <UserX className="h-3.5 w-3.5" />
+                                  Remove
+                                </button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 text-sm text-gray-500">
+                          Nobody is employed here right now
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {isAdmin && (
+                  <div className="mt-auto flex gap-2 border-t border-gray-100 pt-4 [&>button]:flex-1">
+                    <button
+                      onClick={() => openEdit(company)}
+                      className={btn.secondary}
+                    >
+                      <Pencil className="h-4 w-4" />
+                      Edit
+                    </button>
+                    <button
+                      onClick={() =>
+                        company.isActive
+                          ? setToggleTarget(company)
+                          : handleStatusToggle(company._id, company.isActive)
+                      }
+                      className={
+                        company.isActive ? btn.dangerOutline : btn.success
+                      }
+                    >
+                      <Power className="h-4 w-4" />
+                      {company.isActive ? "Deactivate" : "Activate"}
+                    </button>
                   </div>
                 )}
 
-              {role === "admin" && (
-                <div className="mt-auto flex gap-2 border-t border-gray-100 pt-4">
-                  <button
-                    onClick={() => openEdit(company)}
-                    className="flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-gray-100 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit
-                  </button>
-
-                  <button
-                    onClick={() =>
-                      handleStatusToggle(company._id, company.isActive)
-                    }
-                    className="flex h-10 flex-1 items-center justify-center rounded-full bg-gray-900 text-sm font-semibold text-white transition-all duration-200 hover:bg-black"
-                  >
-                    {company.isActive ? "Deactivate" : "Activate"}
-                  </button>
-                </div>
-              )}
-
-              {role === "user" && company.isActive && (
-                <div className="mt-auto border-t border-gray-100 pt-4">
-                  {isHired ? (
-                    String(company._id) === hiredCompanyId ? (
-                      <div className="space-y-2">
-                        <div className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-green-100 text-sm font-semibold text-green-800">
-                          <Building2 className="h-4 w-4" />
-                          Your Current Employer
-                        </div>
+                {role === "user" && company.isActive && (
+                  <div className="mt-auto border-t border-gray-100 pt-4">
+                    {isHired ? (
+                      isMyEmployer ? (
                         <button
                           onClick={() => openResignModal(company)}
-                          className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 text-sm font-medium text-red-700 transition hover:bg-red-100"
+                          className={`${btn.dangerOutline} w-full`}
                         >
                           <LogOut className="h-4 w-4" />
-                          Resign
+                          Resign from this job
                         </button>
-                      </div>
+                      ) : (
+                        <p className="rounded-lg bg-gray-50 px-3 py-2 text-center text-sm text-gray-500">
+                          Resign from your current job to apply here
+                        </p>
+                      )
                     ) : (
-                      <div
-                        title="Leave your current position before applying here"
-                        className="flex h-10 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-gray-100 text-sm font-medium text-gray-400"
+                      <button
+                        onClick={() => openApply(company)}
+                        className={`${btn.primary} w-full`}
                       >
                         <Send className="h-4 w-4" />
-                        Already Employed
-                      </div>
-                    )
-                  ) : (
-                    <button
-                      onClick={() => openApply(company)}
-                      className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-gray-900 text-sm font-semibold text-white transition-all duration-200 hover:bg-black"
-                    >
-                      <Send className="h-4 w-4" />
-                      Apply for Job
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+                        Apply for a job
+                      </button>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       )}
 
       {showFormModal && (
-        <Modal onClose={() => setShowFormModal(false)}>
-          <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-5">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                Company details
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-                {editingCompany ? "Edit Company" : "New Company"}
-              </h2>
-            </div>
-
-            <button
-              onClick={() => setShowFormModal(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <form onSubmit={handleSave} className="mt-6 space-y-5">
+        <Modal
+          onClose={() => setShowFormModal(false)}
+          title={editingCompany ? "Edit company" : "Add a new company"}
+          description={
+            editingCompany
+              ? "Change the company's name. Recruiters and employees stay linked."
+              : "New companies are active right away and visible to candidates."
+          }
+        >
+          <form onSubmit={handleSave} className="space-y-5">
             <InputField
-              label="Company Name"
+              label="Company name"
+              required
               hook={name}
               error={formErrors.name}
               placeholder="e.g. Acme Corp"
+              autoFocus
             />
 
             <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setShowFormModal(false)}
-                className="h-12 rounded-full bg-gray-100 px-6 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
+                className={btn.secondary}
               >
                 Cancel
               </button>
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="h-12 rounded-full bg-gray-900 px-6 text-sm font-semibold text-white transition-all duration-200 hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {saving ? "Saving…" : editingCompany ? "Update" : "Create"}
+              <button type="submit" disabled={saving} className={btn.primary}>
+                {saving
+                  ? "Saving…"
+                  : editingCompany
+                    ? "Save changes"
+                    : "Add company"}
               </button>
             </div>
           </form>
@@ -553,201 +650,106 @@ const Companies = () => {
       )}
 
       {showApplyModal && (
-        <Modal onClose={() => setShowApplyModal(false)}>
-          <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-5">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                Job application
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-                Apply to {selectedCompany?.name}
-              </h2>
-            </div>
-
-            <button
-              onClick={() => setShowApplyModal(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <form onSubmit={handleApply} className="mt-6 space-y-5">
+        <Modal
+          onClose={() => setShowApplyModal(false)}
+          title={`Apply to ${selectedCompany?.name || "company"}`}
+          description="The admin team reviews every application. You can track its status on the My Applications page."
+        >
+          <form onSubmit={handleApply} className="space-y-5">
             <InputField
-              label="Job Title"
+              label="Job title you're applying for"
+              required
               hook={jobTitle}
               error={applyErrors.jobTitle}
               placeholder="e.g. Frontend Developer"
+              autoFocus
             />
-
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Skills
-              </label>
-              <textarea
-                value={skills.value}
-                onChange={skills.onChange}
-                rows={3}
-                placeholder="e.g. React, Node.js, MongoDB"
-                className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-gray-900"
-              />
-              <p className="mt-1 text-xs text-gray-500">
-                Separate skills with commas.
-              </p>
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Cover Letter / Message
-              </label>
-              <textarea
-                value={coverLetter.value}
-                onChange={coverLetter.onChange}
-                rows={5}
-                placeholder="Tell us why you're a good fit..."
-                className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-gray-900"
-              />
-            </div>
+            <TextAreaField
+              label="Your skills"
+              hook={skills}
+              rows={2}
+              hint="Separate skills with commas, e.g. React, Node.js, MongoDB"
+              placeholder="React, Node.js, MongoDB"
+            />
+            <TextAreaField
+              label="Cover letter"
+              hook={coverLetter}
+              rows={5}
+              hint="Optional — a few lines about why you're a good fit."
+              placeholder="Tell them why you're a good fit…"
+            />
 
             <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setShowApplyModal(false)}
-                className="h-12 rounded-full bg-gray-100 px-6 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
+                className={btn.secondary}
               >
                 Cancel
               </button>
-
-              <button
-                type="submit"
-                disabled={applying}
-                className="h-12 rounded-full bg-gray-900 px-6 text-sm font-semibold text-white transition-all duration-200 hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {applying ? "Submitting…" : "Submit Application"}
+              <button type="submit" disabled={applying} className={btn.primary}>
+                <Send className="h-4 w-4" />
+                {applying ? "Submitting…" : "Submit application"}
               </button>
             </div>
           </form>
         </Modal>
       )}
 
+      {toggleTarget && (
+        <ConfirmDialog
+          title={`Deactivate ${toggleTarget.name}?`}
+          message="Candidates will no longer see this company or be able to apply to it. You can activate it again at any time."
+          confirmLabel="Deactivate"
+          tone="danger"
+          loading={toggling}
+          onCancel={() => setToggleTarget(null)}
+          onConfirm={confirmStatusToggle}
+        />
+      )}
+
       {showResignModal && (
-        <Modal onClose={() => setShowResignModal(false)}>
-          <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-5">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                Confirm action
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-                Resign from {resigningCompany?.name}?
-              </h2>
-            </div>
-            <button
-              onClick={() => setShowResignModal(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="mt-6 space-y-5">
-            <p className="text-sm text-gray-600">
-              This will end your employment at{" "}
-              <strong>{resigningCompany?.name}</strong>. You can apply to other
-              companies afterward.
-            </p>
-
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Reason{" "}
-                <span className="font-normal text-gray-400">(optional)</span>
-              </label>
-              <textarea
-                value={resignReason}
-                onChange={(e) => setResignReason(e.target.value)}
-                rows={3}
-                placeholder="e.g. Personal reasons, better opportunity…"
-                className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-gray-900"
-              />
-            </div>
-
-            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => setShowResignModal(false)}
-                className="h-12 rounded-full bg-gray-100 px-6 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleResignSubmit}
-                disabled={resigning}
-                className="h-12 rounded-full bg-red-600 px-6 text-sm font-semibold text-white transition-all duration-200 hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {resigning ? "Resigning…" : "Confirm Resign"}
-              </button>
-            </div>
-          </div>
-        </Modal>
+        <ConfirmDialog
+          title={`Resign from ${resigningCompany?.name || "this company"}?`}
+          message="This ends your current employment and is saved in your employment history. Afterwards you can apply to other companies."
+          confirmLabel={resigning ? "Resigning…" : "Yes, resign"}
+          tone="danger"
+          loading={resigning}
+          onCancel={() => setShowResignModal(false)}
+          onConfirm={handleResignSubmit}
+        >
+          <Field label="Reason (optional)">
+            <textarea
+              value={resignReason}
+              onChange={(e) => setResignReason(e.target.value)}
+              rows={3}
+              placeholder="e.g. Personal reasons, better opportunity…"
+              className={textAreaClass}
+            />
+          </Field>
+        </ConfirmDialog>
       )}
 
       {showFireModal && (
-        <Modal onClose={() => setShowFireModal(false)}>
-          <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-5">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                Confirm action
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-                Fire {firingEmployee?.name}?
-              </h2>
-            </div>
-            <button
-              onClick={() => setShowFireModal(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="mt-6 space-y-5">
-            <p className="text-sm text-gray-600">
-              This will remove <strong>{firingEmployee?.name}</strong> from{" "}
-              <strong>{firingCompany?.name}</strong>. This action is permanently
-              recorded.
-            </p>
-
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Reason{" "}
-                <span className="font-normal text-gray-400">(optional)</span>
-              </label>
-              <textarea
-                value={fireReason}
-                onChange={(e) => setFireReason(e.target.value)}
-                rows={3}
-                placeholder="e.g. Performance issues, contract ended…"
-                className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-gray-900"
-              />
-            </div>
-
-            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => setShowFireModal(false)}
-                className="h-12 rounded-full bg-gray-100 px-6 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleFireSubmit}
-                disabled={firing}
-                className="h-12 rounded-full bg-red-600 px-6 text-sm font-semibold text-white transition-all duration-200 hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {firing ? "Processing…" : "Confirm Fire"}
-              </button>
-            </div>
-          </div>
-        </Modal>
+        <ConfirmDialog
+          title={`Remove ${firingEmployee?.name || "employee"} from ${firingCompany?.name || "company"}?`}
+          message="Their employment ends immediately and this termination is permanently recorded in the employment history."
+          confirmLabel={firing ? "Processing…" : "Yes, remove employee"}
+          tone="danger"
+          loading={firing}
+          onCancel={() => setShowFireModal(false)}
+          onConfirm={handleFireSubmit}
+        >
+          <Field label="Reason (optional)">
+            <textarea
+              value={fireReason}
+              onChange={(e) => setFireReason(e.target.value)}
+              rows={3}
+              placeholder="e.g. Performance issues, contract ended…"
+              className={textAreaClass}
+            />
+          </Field>
+        </ConfirmDialog>
       )}
     </section>
   );

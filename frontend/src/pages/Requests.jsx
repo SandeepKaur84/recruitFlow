@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  BriefcaseBusiness,
+  Building2,
+  CalendarDays,
   CheckCircle2,
-  Clock3,
-  Loader2,
+  Info,
+  MessageSquareQuote,
   RefreshCw,
   Send,
-  X,
   XCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -15,19 +17,142 @@ import useInput from "../hooks/useInput";
 import useSearchFilter from "../hooks/useSearchFilter";
 import Modal from "../components/Modal";
 import SearchFilterBar from "../components/SearchFilterBar";
-import { InputField } from "../components/FormFields";
+import { Field, InputField, TextAreaField, baseInputClass } from "../components/FormFields";
 import EmptyState from "../components/EmptyState";
+import LoadingState from "../components/LoadingState";
+import PageHeader from "../components/PageHeader";
+import StatusBadge from "../components/StatusBadge";
+import Avatar from "../components/Avatar";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { btn, cardHover, chip, formatDate, metaLabel, timeAgo } from "../components/ui";
 
-const statusIcons = {
-  pending: Clock3,
-  accepted: CheckCircle2,
-  rejected: XCircle,
+const STATUS_TABS = [
+  { key: "all", label: "All" },
+  { key: "pending", label: "Pending" },
+  { key: "accepted", label: "Accepted" },
+  { key: "rejected", label: "Rejected" },
+];
+
+const HEADER = {
+  user: {
+    title: "Job Offers",
+    description: "Recruiters who want to hire you. Accept an offer to join the company, or decline it.",
+  },
+  recruiter: {
+    title: "Sent Requests",
+    description: "Recruitment requests you have sent to candidates, and whether they have answered.",
+  },
+  admin: {
+    title: "All Requests",
+    description: "Every recruitment request sent by recruiters across the platform.",
+  },
 };
 
-const statusClass = {
-  pending: "bg-gray-100 text-gray-700",
-  accepted: "bg-green-100 text-green-700",
-  rejected: "bg-red-100 text-red-600",
+const MetaRow = ({ icon, label, children }) => {
+  const Icon = icon;
+  return (
+  <div className="flex items-start gap-2.5">
+    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+    <div className="min-w-0">
+      <p className={metaLabel}>{label}</p>
+      <div className="truncate text-sm font-medium text-gray-900">{children}</div>
+    </div>
+  </div>
+  );
+};
+
+const PersonRow = ({ label, person }) => (
+  <div className="flex items-center gap-3">
+    <Avatar name={person?.name || "?"} size="sm" />
+    <div className="min-w-0">
+      <p className={metaLabel}>{label}</p>
+      <p className="truncate text-sm font-medium text-gray-900">{person?.name || "—"}</p>
+      {person?.email ? <p className="truncate text-xs text-gray-500">{person.email}</p> : null}
+    </div>
+  </div>
+);
+
+const RequestCard = ({ req, role, isHired, onRespond }) => {
+  const canRespond = role === "user" && req.status === "pending" && !isHired;
+  const isHiredBlock = role === "user" && req.status === "pending" && isHired;
+
+  return (
+    <article className={`${cardHover} flex flex-col p-5`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold text-gray-900">{req.jobTitle}</h3>
+          {req.company?.name && (
+            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-gray-600">
+              <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {req.company.name}
+            </p>
+          )}
+        </div>
+        <StatusBadge status={req.status} />
+      </div>
+
+      <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4">
+        {role !== "user" && req.candidate && <PersonRow label="Candidate" person={req.candidate} />}
+        {role !== "recruiter" && req.recruiter && <PersonRow label="Recruiter" person={req.recruiter} />}
+        <MetaRow icon={CalendarDays} label="Sent">
+          {formatDate(req.createdAt)}
+          {req.createdAt ? <span className="ml-1 font-normal text-gray-500">· {timeAgo(req.createdAt)}</span> : null}
+        </MetaRow>
+        {req.respondedAt && (
+          <MetaRow icon={CheckCircle2} label="Answered">
+            {formatDate(req.respondedAt)}
+          </MetaRow>
+        )}
+      </div>
+
+      {req.requiredSkills?.length > 0 && (
+        <div className="mt-4">
+          <p className={metaLabel}>Required skills</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {req.requiredSkills.map((s) => (
+              <span key={s} className={chip}>
+                {s}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {req.message && (
+        <div className="mt-4 rounded-lg bg-gray-50 p-3">
+          <p className={`${metaLabel} flex items-center gap-1.5`}>
+            <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
+            Message from recruiter
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-gray-700">{req.message}</p>
+        </div>
+      )}
+
+      <div className="flex-1" />
+
+      {canRespond && (
+        <div className="mt-5 flex gap-2 border-t border-gray-100 pt-4">
+          <button onClick={() => onRespond(req, "accepted")} className={`${btn.success} flex-1`}>
+            <CheckCircle2 className="h-4 w-4" />
+            Accept offer
+          </button>
+          <button onClick={() => onRespond(req, "rejected")} className={`${btn.dangerOutline} flex-1`}>
+            <XCircle className="h-4 w-4" />
+            Decline
+          </button>
+        </div>
+      )}
+      {isHiredBlock && (
+        <div className="mt-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p>
+            You are currently employed. To answer this offer, first resign from your current job in{" "}
+            <span className="font-semibold">Employment History</span>.
+          </p>
+        </div>
+      )}
+    </article>
+  );
 };
 
 const Requests = () => {
@@ -39,6 +164,9 @@ const Requests = () => {
   const [showSendModal, setShowSendModal] = useState(false);
   const [sending, setSending] = useState(false);
   const [formErrors, setFormErrors] = useState({});
+  const [statusTab, setStatusTab] = useState("all");
+  const [confirm, setConfirm] = useState(null); // { req, status }
+  const [responding, setResponding] = useState(false);
 
   const candidateId = useInput("");
   const jobTitle = useInput("");
@@ -73,10 +201,29 @@ const Requests = () => {
       "candidate.name",
       "candidate.email",
       "recruiter.name",
+      "company.name",
       "jobTitle",
     ],
     filters: filterConfig,
   });
+
+  // Non-admins get simple status tabs instead of a dropdown filter.
+  const showTabs = role !== "admin";
+  const counts = useMemo(() => {
+    const c = { all: requests.length, pending: 0, accepted: 0, rejected: 0 };
+    requests.forEach((r) => {
+      if (c[r.status] !== undefined) c[r.status] += 1;
+    });
+    return c;
+  }, [requests]);
+
+  const visible = useMemo(
+    () =>
+      showTabs && statusTab !== "all"
+        ? filteredData.filter((r) => r.status === statusTab)
+        : filteredData,
+    [filteredData, showTabs, statusTab],
+  );
 
   const fetchRequests = async (silent = false) => {
     try {
@@ -163,246 +310,220 @@ const Requests = () => {
     }
   };
 
-  const RequestCard = ({ req }) => {
-    const StatusIcon = statusIcons[req.status] || Clock3;
-    const canRespond =
-      role === "user" && req.status === "pending" && !user?.isCurrentlyHired;
-    const isHiredBlock =
-      role === "user" && req.status === "pending" && user?.isCurrentlyHired;
-
-    return (
-      <div className="group rounded-xl border-2 border-gray-100 bg-white p-6 shadow-lg transition-all duration-200 hover:border-orange-200 hover:shadow-xl">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="text-[15px] font-semibold text-gray-900">
-              {req.jobTitle}
-            </h3>
-            {role !== "user" && req.candidate?.name && (
-              <p className="text-sm text-gray-500">
-                Candidate: {req.candidate.name}
-              </p>
-            )}
-            {role !== "recruiter" && req.recruiter?.name && (
-              <p className="text-sm text-gray-500">
-                Recruiter: {req.recruiter.name}
-              </p>
-            )}
-            {req.company?.name && (
-              <p className="text-sm text-gray-500">
-                Company: {req.company.name}
-              </p>
-            )}
-          </div>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${statusClass[req.status] || "bg-gray-100 text-gray-700"}`}
-          >
-            <StatusIcon className="h-3 w-3" />
-            {req.status}
-          </span>
-        </div>
-
-        {req.requiredSkills?.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {req.requiredSkills.map((s) => (
-              <span
-                key={s}
-                className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700"
-              >
-                {s}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {req.message && (
-          <p className="mt-3 text-sm text-gray-500">“{req.message}”</p>
-        )}
-
-        {canRespond && (
-          <div className="mt-5 flex gap-2 border-t border-gray-100 pt-4">
-            <button
-              onClick={() => handleRespond(req._id, "accepted")}
-              className="flex h-10 flex-1 items-center justify-center rounded-full bg-gray-900 text-sm font-semibold text-white transition-all duration-200 hover:bg-black"
-            >
-              Accept
-            </button>
-            <button
-              onClick={() => handleRespond(req._id, "rejected")}
-              className="flex h-10 flex-1 items-center justify-center rounded-full bg-gray-100 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-            >
-              Reject
-            </button>
-          </div>
-        )}
-        {isHiredBlock && (
-          <div className="mt-5 border-t border-gray-100 pt-4">
-            <p className="text-center text-xs text-amber-600 font-medium">
-              You are currently employed. Resign first to respond to this
-              request.
-            </p>
-          </div>
-        )}
-      </div>
-    );
+  const confirmRespond = async () => {
+    if (!confirm) return;
+    setResponding(true);
+    await handleRespond(confirm.req._id, confirm.status);
+    setResponding(false);
+    setConfirm(null);
   };
+
+  const header = HEADER[role] || HEADER.admin;
+  const availableCandidates = candidates.filter((c) => !c.isCurrentlyHired);
+
+  const emptyCopy =
+    requests.length === 0
+      ? role === "user"
+        ? { title: "No job offers yet", description: "When a recruiter sends you a request, it will appear here. Keep your skills up to date so recruiters can find you." }
+        : role === "recruiter"
+          ? { title: "You haven't sent any requests", description: "Find a candidate and send them a recruitment request to get started." }
+          : { title: "No requests yet", description: "Requests sent by recruiters will appear here." }
+      : { title: "No matching requests", description: "Try a different search or status." };
 
   return (
     <section className="space-y-6 pb-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-            {role === "user" ? "Inbox" : "Outreach"}
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-            {role === "user"
-              ? "My Requests"
-              : role === "recruiter"
-                ? "Sent Requests"
-                : "All Requests"}
-          </h1>
-          <p className="mt-2 text-sm text-gray-500">
-            {role === "user"
-              ? "Review and respond to recruitment requests."
-              : role === "recruiter"
-                ? "Requests you have sent to candidates."
-                : "Platform-wide recruitment requests."}
-          </p>
-        </div>
-
-        <div className="flex gap-2">
-          <button
-            onClick={() => fetchRequests(true)}
-            disabled={refreshing}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-gray-100 px-4 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-            />
-            Refresh
-          </button>
-
-          {role === "recruiter" && (
+      <PageHeader
+        icon={BriefcaseBusiness}
+        title={header.title}
+        description={header.description}
+        actions={
+          <>
             <button
-              onClick={() => {
-                resetForm();
-                setShowSendModal(true);
-              }}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white transition-all duration-200 hover:bg-black"
+              onClick={() => fetchRequests(true)}
+              disabled={refreshing}
+              className={btn.secondary}
             >
-              <Send className="h-4 w-4" />
-              New Request
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
             </button>
-          )}
-        </div>
-      </div>
+            {role === "recruiter" && (
+              <button
+                onClick={() => {
+                  resetForm();
+                  setShowSendModal(true);
+                }}
+                className={btn.primary}
+              >
+                <Send className="h-4 w-4" />
+                New request
+              </button>
+            )}
+          </>
+        }
+      />
 
-      {filterConfig.length > 0 && (
-        <SearchFilterBar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          filters={filterConfig}
-          activeFilters={activeFilters}
-          onFilterChange={setFilter}
-          onClearFilters={clearFilters}
-          resultCount={resultCount}
-          hasActiveFilters={hasActiveFilters}
-          searchPlaceholder="Search requests…"
-        />
+      {showTabs && !loading && (
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">
+          {STATUS_TABS.map((t) => {
+            const active = statusTab === t.key;
+            return (
+              <button
+                key={t.key}
+                role="tab"
+                aria-selected={active}
+                onClick={() => setStatusTab(t.key)}
+                className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
+                  active
+                    ? "bg-gray-900 text-white"
+                    : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                {t.label}
+                <span
+                  className={`rounded-full px-1.5 text-xs font-semibold ${
+                    active ? "bg-white/20 text-white" : "bg-gray-100 text-gray-600"
+                  }`}
+                >
+                  {counts[t.key]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       )}
 
+      <SearchFilterBar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        filters={filterConfig}
+        activeFilters={activeFilters}
+        onFilterChange={setFilter}
+        onClearFilters={clearFilters}
+        resultCount={showTabs ? visible.length : resultCount}
+        hasActiveFilters={hasActiveFilters}
+        searchPlaceholder={
+          role === "user"
+            ? "Search by job title, company or recruiter…"
+            : "Search by candidate, job title or company…"
+        }
+      />
+
       {loading ? (
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
-        </div>
-      ) : filteredData.length === 0 ? (
-        <EmptyState text="No requests found." />
+        <LoadingState text="Loading requests…" />
+      ) : visible.length === 0 ? (
+        <EmptyState
+          icon={BriefcaseBusiness}
+          title={emptyCopy.title}
+          description={emptyCopy.description}
+          action={
+            role === "recruiter" && requests.length === 0 ? (
+              <button
+                onClick={() => {
+                  resetForm();
+                  setShowSendModal(true);
+                }}
+                className={btn.primary}
+              >
+                <Send className="h-4 w-4" />
+                Send your first request
+              </button>
+            ) : null
+          }
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filteredData.map((req) => (
-            <RequestCard key={req._id} req={req} />
+          {visible.map((req) => (
+            <RequestCard
+              key={req._id}
+              req={req}
+              role={role}
+              isHired={!!user?.isCurrentlyHired}
+              onRespond={(r, status) => setConfirm({ req: r, status })}
+            />
           ))}
         </div>
       )}
 
-      {showSendModal && (
-        <Modal onClose={() => setShowSendModal(false)}>
-          <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-5">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                New request
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-                Send Recruitment Request
-              </h2>
-            </div>
-            <button
-              onClick={() => setShowSendModal(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+      {confirm && (
+        <ConfirmDialog
+          title={confirm.status === "accepted" ? "Accept this job offer?" : "Decline this job offer?"}
+          message={
+            confirm.status === "accepted"
+              ? `You will be marked as hired as "${confirm.req.jobTitle}" at ${confirm.req.company?.name || "this company"}. Your other pending offers can no longer be accepted until you resign.`
+              : `The recruiter will see that you declined the "${confirm.req.jobTitle}" offer${confirm.req.company?.name ? ` at ${confirm.req.company.name}` : ""}. This cannot be undone.`
+          }
+          confirmLabel={confirm.status === "accepted" ? "Yes, accept offer" : "Yes, decline"}
+          tone={confirm.status === "accepted" ? "default" : "danger"}
+          loading={responding}
+          onCancel={() => setConfirm(null)}
+          onConfirm={confirmRespond}
+        />
+      )}
 
-          <form onSubmit={handleSend} className="mt-6 space-y-4">
-            <div className="space-y-2">
-              <label className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                Candidate
-              </label>
+      {showSendModal && (
+        <Modal
+          onClose={() => setShowSendModal(false)}
+          title="Send recruitment request"
+          description="Invite a candidate to a role at your company. They can accept or decline."
+        >
+          <form onSubmit={handleSend} className="space-y-4">
+            <Field
+              label="Candidate"
+              required
+              error={formErrors.candidateId}
+              hint={
+                availableCandidates.length === 0
+                  ? "No candidates are open to work right now."
+                  : "Only candidates who are open to work are listed."
+              }
+              htmlFor="send-req-candidate"
+            >
               <select
+                id="send-req-candidate"
                 value={candidateId.value}
                 onChange={candidateId.onChange}
-                className="w-full rounded-xl border border-transparent bg-gray-100 px-4 py-3 text-[15px] text-gray-900 outline-none transition-all duration-200 focus:border-orange-500 focus:bg-white focus:ring-[12px] focus:ring-orange-50"
+                className={baseInputClass}
               >
                 <option value="">Select a candidate</option>
-                {candidates
-                  .filter((c) => !c.isCurrentlyHired)
-                  .map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {c.name} — {c.email}
-                    </option>
-                  ))}
+                {availableCandidates.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.name} — {c.email}
+                  </option>
+                ))}
               </select>
-              {formErrors.candidateId && (
-                <p className="text-xs text-red-500">{formErrors.candidateId}</p>
-              )}
-            </div>
+            </Field>
             <InputField
-              label="Job Title"
+              label="Job title"
+              required
               hook={jobTitle}
               error={formErrors.jobTitle}
               placeholder="e.g. Senior React Developer"
             />
             <InputField
-              label="Required Skills (comma-separated)"
+              label="Required skills"
               hook={skillsInput}
+              hint="Separate skills with commas."
               placeholder="e.g. React, Node.js"
             />
-            <div className="space-y-2">
-              <label className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-                Message (optional)
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Add a personal message…"
-                className="w-full resize-none rounded-xl border border-transparent bg-gray-100 px-4 py-3 text-[15px] text-gray-900 outline-none transition-all duration-200 placeholder:text-gray-500 focus:border-orange-500 focus:bg-white focus:ring-[12px] focus:ring-orange-50"
-                {...message.bind}
-              />
-            </div>
+            <TextAreaField
+              label="Message"
+              hook={message}
+              rows={3}
+              hint="Optional. A short personal note to the candidate."
+              placeholder="Add a personal message…"
+            />
 
-            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setShowSendModal(false)}
-                className="h-12 rounded-full bg-gray-100 px-6 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white"
+                className={btn.secondary}
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={sending}
-                className="h-12 rounded-full bg-gray-900 px-6 text-sm font-semibold text-white transition-all duration-200 hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {sending ? "Sending…" : "Send Request"}
+              <button type="submit" disabled={sending} className={btn.primary}>
+                <Send className="h-4 w-4" />
+                {sending ? "Sending…" : "Send request"}
               </button>
             </div>
           </form>

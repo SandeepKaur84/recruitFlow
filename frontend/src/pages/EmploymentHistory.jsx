@@ -1,11 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { FileX, Loader2, LogOut, RefreshCw, UserX } from "lucide-react";
+import { Building2, History, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
 import useSearchFilter from "../hooks/useSearchFilter";
 import SearchFilterBar from "../components/SearchFilterBar";
 import EmptyState from "../components/EmptyState";
+import LoadingState from "../components/LoadingState";
+import PageHeader from "../components/PageHeader";
+import StatusBadge from "../components/StatusBadge";
+import Avatar from "../components/Avatar";
+import { btn, card, formatDate, timeAgo } from "../components/ui";
 
 const EmploymentHistory = () => {
   const { role } = useAuth();
@@ -18,9 +23,10 @@ const EmploymentHistory = () => {
     () => [
       {
         key: "type",
-        label: "Type",
+        label: "Event type",
         type: "select",
         options: ["resigned", "fired"],
+        optionLabels: ["Resigned", "Terminated"],
         transform: (val, item) => item.type === val,
       },
     ],
@@ -61,41 +67,46 @@ const EmploymentHistory = () => {
     fetchHistory();
   }, []);
 
-  const formatDate = (d) =>
-    d
-      ? new Date(d).toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })
-      : "—";
+  const counts = useMemo(
+    () => ({
+      resigned: history.filter((h) => h.type === "resigned").length,
+      fired: history.filter((h) => h.type === "fired").length,
+    }),
+    [history]
+  );
 
   return (
     <section className="space-y-6 pb-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
-            Records
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold leading-none text-gray-900 sm:text-3xl">
-            Employment History
-          </h1>
-          <p className="mt-2 text-sm text-gray-500">
-            {role === "user"
-              ? "Your resignation and termination records."
-              : "All resignation and termination events."}
-          </p>
-        </div>
+      <PageHeader
+        icon={History}
+        title="Employment History"
+        description={
+          role === "user"
+            ? "Jobs you have left. Resigned means you chose to leave; Terminated means the company ended your employment."
+            : "A record of every time someone left a job. Resigned means the candidate chose to leave; Terminated means the company let them go."
+        }
+        actions={
+          <button
+            onClick={() => fetchHistory(true)}
+            disabled={refreshing}
+            className={btn.secondary}
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        }
+      />
 
-        <button
-          onClick={() => fetchHistory(true)}
-          disabled={refreshing}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-gray-100 px-4 text-sm font-medium text-gray-900 transition-all duration-200 hover:bg-gray-900 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
-      </div>
+      {!loading && history.length > 0 && (
+        <div className="flex flex-wrap gap-2 text-sm">
+          <span className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-gray-700">
+            <StatusBadge status="resigned" /> {counts.resigned} total
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-gray-700">
+            <StatusBadge status="fired" /> {counts.fired} total
+          </span>
+        </div>
+      )}
 
       <SearchFilterBar
         searchQuery={searchQuery}
@@ -106,93 +117,119 @@ const EmploymentHistory = () => {
         onClearFilters={clearFilters}
         resultCount={resultCount}
         hasActiveFilters={hasActiveFilters}
-        searchPlaceholder="Search history…"
+        searchPlaceholder={
+          role === "user"
+            ? "Search by company or job title…"
+            : "Search by candidate, company or job title…"
+        }
       />
 
       {loading ? (
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
-        </div>
+        <LoadingState text="Loading employment history…" />
       ) : filteredData.length === 0 ? (
-        <EmptyState text="No employment history found." />
+        history.length === 0 ? (
+          <EmptyState
+            icon={History}
+            title="No employment changes yet"
+            description={
+              role === "user"
+                ? "If you ever resign or are let go from a job, the record will appear here."
+                : "Resignations and terminations will appear here as they happen."
+            }
+          />
+        ) : (
+          <EmptyState
+            title="No matching records"
+            description="Try a different search term or clear the filters."
+            action={
+              <button onClick={clearFilters} className={btn.secondary}>
+                Clear filters
+              </button>
+            }
+          />
+        )
       ) : (
-        <div className="space-y-3">
-          {filteredData.map((record) => (
-            <div
-              key={record._id}
-              className="flex items-center justify-between gap-4 rounded-xl border border-gray-100 bg-white p-4 shadow-sm"
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                    record.type === "fired"
-                      ? "bg-red-100 text-red-600"
-                      : "bg-orange-100 text-orange-600"
-                  }`}
-                >
-                  {record.type === "fired" ? (
-                    <UserX className="h-4 w-4" />
-                  ) : (
-                    <LogOut className="h-4 w-4" />
-                  )}
-                </div>
-
-                <div>
-                  {role !== "user" && (
-                    <p className="text-sm font-semibold text-gray-900">
-                      {record.candidate?.name || "—"}
-                      <span className="ml-1.5 text-xs font-normal text-gray-400">
-                        {record.candidate?.email}
-                      </span>
-                    </p>
-                  )}
-                  <p
-                    className={`text-sm ${
-                      role === "user"
-                        ? "font-semibold text-gray-900"
-                        : "text-gray-600"
-                    }`}
-                  >
-                    {record.jobTitle}
-                    <span className="mx-1.5 text-gray-300">·</span>
-                    {record.company?.name || "—"}
-                  </p>
-                  {record.reason && (
-                    <p className="mt-0.5 text-xs italic text-gray-500">
-                      "{record.reason}"
-                    </p>
-                  )}
-                  {record.type === "fired" && record.performedBy && (
-                    <p className="mt-0.5 text-xs text-gray-400">
-                      By {record.performedBy.name} (
-                      {record.performedBy.role})
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <ol className="relative space-y-4 border-l-2 border-gray-200 pl-6 sm:ml-2">
+          {filteredData.map((record) => {
+            const fired = record.type === "fired";
+            return (
+              <li key={record._id} className="relative">
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    record.type === "fired"
-                      ? "bg-red-100 text-red-700"
-                      : "bg-orange-100 text-orange-700"
+                  className={`absolute -left-[33px] top-5 h-4 w-4 rounded-full border-4 border-gray-50 ${
+                    fired ? "bg-rose-500" : "bg-amber-500"
                   }`}
-                >
-                  {record.type === "fired" ? (
-                    <UserX className="h-3 w-3" />
-                  ) : (
-                    <LogOut className="h-3 w-3" />
+                  aria-hidden="true"
+                />
+                <div className={`${card} p-4 sm:p-5`}>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex min-w-0 items-start gap-3">
+                      {role !== "user" && (
+                        <Avatar name={record.candidate?.name || "?"} />
+                      )}
+                      <div className="min-w-0">
+                        {role !== "user" && (
+                          <p className="font-semibold text-gray-900">
+                            {record.candidate?.name || "—"}
+                            {record.candidate?.email && (
+                              <span className="ml-2 text-xs font-normal text-gray-500">
+                                {record.candidate.email}
+                              </span>
+                            )}
+                          </p>
+                        )}
+                        <p
+                          className={
+                            role === "user"
+                              ? "font-semibold text-gray-900"
+                              : "text-sm text-gray-700"
+                          }
+                        >
+                          {record.jobTitle}
+                        </p>
+                        <p className="mt-0.5 inline-flex items-center gap-1.5 text-sm text-gray-600">
+                          <Building2 className="h-4 w-4 text-gray-400" />
+                          {record.company?.name || "—"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
+                      <StatusBadge status={record.type} />
+                      <span className="text-sm text-gray-600">
+                        {formatDate(record.date)}
+                        <span className="ml-1 text-xs text-gray-400">
+                          ({timeAgo(record.date)})
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {(record.reason || (fired && record.performedBy)) && (
+                    <div className="mt-3 space-y-1 rounded-lg bg-gray-50 px-3 py-2 text-sm">
+                      {record.reason && (
+                        <p className="text-gray-700">
+                          <span className="font-medium text-gray-900">Reason: </span>
+                          {record.reason}
+                        </p>
+                      )}
+                      {fired && record.performedBy && (
+                        <p className="text-gray-600">
+                          <span className="font-medium text-gray-900">Ended by: </span>
+                          {record.performedBy.name}
+                          {record.performedBy.role && (
+                            <span className="text-gray-500">
+                              {" "}
+                              ({record.performedBy.role === "user" ? "candidate" : record.performedBy.role})
+                            </span>
+                          )}
+                        </p>
+                      )}
+                    </div>
                   )}
-                  {record.type === "fired" ? "Fired" : "Resigned"}
-                </span>
-                <span className="text-xs text-gray-400">
-                  {formatDate(record.date)}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       )}
     </section>
   );

@@ -176,12 +176,12 @@ const Navbar = ({ isAuth }) => {
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-orange-600 shadow-lg sm:h-12 sm:w-12">
             <Building2 className="h-5 w-5 text-white" />
           </div>
-          <span className="text-lg font-semibold tracking-tight text-gray-900 sm:text-xl">
-            RecruitFlow
+          <span className="text-lg font-bold tracking-tight text-gray-900 sm:text-xl">
+            Recruit<span className="text-orange-500">Flow</span>
           </span>
         </div>
 
-        <div className="hidden items-center gap-6 text-sm font-medium text-gray-500 md:flex">
+        <div className="hidden items-center gap-6 text-sm font-medium text-gray-600 md:flex">
           <a href="#features" className="transition-colors hover:text-gray-900">
             Features
           </a>
@@ -206,7 +206,7 @@ const Navbar = ({ isAuth }) => {
           {isAuth ? (
             <Link
               to="/dashboard"
-              className="inline-flex h-11 items-center rounded-full bg-gray-900 px-6 text-sm font-semibold uppercase tracking-tight text-white transition-all hover:bg-black hover:shadow-2xl"
+              className="inline-flex h-11 items-center rounded-full bg-gray-900 px-6 text-sm font-semibold text-white transition-all hover:bg-black hover:shadow-2xl"
             >
               Dashboard
             </Link>
@@ -220,7 +220,7 @@ const Navbar = ({ isAuth }) => {
               </Link>
               <Link
                 to="/register"
-                className="inline-flex h-11 items-center rounded-full bg-gray-900 px-6 text-sm font-semibold uppercase tracking-tight text-white transition-all hover:bg-black hover:shadow-2xl"
+                className="inline-flex h-11 items-center rounded-full bg-gray-900 px-6 text-sm font-semibold text-white transition-all hover:bg-black hover:shadow-2xl"
               >
                 Get Started
               </Link>
@@ -277,12 +277,12 @@ const HeroSection = ({ isAuth }) => (
 
     <div className="relative z-10 mx-auto max-w-4xl text-center">
       {/* Badge – orange light variant */}
-      <div className="inline-flex items-center gap-2 rounded-full bg-orange-100 border border-orange-200 px-4 py-2 text-xs font-semibold uppercase tracking-tight text-orange-600 shadow-sm">
+      <div className="inline-flex items-center gap-2 rounded-full bg-orange-100 border border-orange-200 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-orange-600 shadow-sm">
         <Sparkles className="h-3.5 w-3.5" />
-        Recruitment App for modern teams
+        RecruitFlow · Recruitment for modern teams
       </div>
 
-      <h1 className="mt-6 text-5xl font-bold uppercase leading-[1.1] text-gray-900 sm:text-6xl md:text-7xl">
+      <h1 className="mt-6 text-5xl font-bold tracking-tight leading-[1.1] text-gray-900 sm:text-6xl md:text-7xl">
         Hire better,
         <br />
         <span className="bg-gradient-to-r from-orange-500 to-orange-600 bg-clip-text text-transparent">
@@ -299,7 +299,7 @@ const HeroSection = ({ isAuth }) => (
         {isAuth ? (
           <Link
             to="/dashboard"
-            className="group inline-flex h-12 items-center gap-2 rounded-full bg-gray-900 px-8 py-4 text-sm font-semibold uppercase tracking-tight text-white shadow-xl transition-all hover:bg-black hover:shadow-2xl"
+            className="group inline-flex h-12 items-center gap-2 rounded-full bg-gray-900 px-8 py-4 text-sm font-semibold text-white shadow-xl transition-all hover:bg-black hover:shadow-2xl"
           >
             Dashboard
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white">
@@ -309,7 +309,7 @@ const HeroSection = ({ isAuth }) => (
         ) : (
           <Link
             to="/register"
-            className="group inline-flex h-12 items-center gap-2 rounded-full bg-gray-900 px-8 py-4 text-sm font-semibold uppercase tracking-tight text-white shadow-xl transition-all hover:bg-black hover:shadow-2xl"
+            className="group inline-flex h-12 items-center gap-2 rounded-full bg-gray-900 px-8 py-4 text-sm font-semibold text-white shadow-xl transition-all hover:bg-black hover:shadow-2xl"
           >
             Create Account
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white">
@@ -328,9 +328,9 @@ const HeroSection = ({ isAuth }) => (
 
       <div className="mt-8 flex flex-wrap items-center justify-center gap-4 text-xs font-medium text-gray-500">
         {[
-          "No credit card required",
-          "Free plan available",
-          "5‑minute setup",
+          "Free for candidates",
+          "Separate admin, recruiter & candidate views",
+          "Works on any device",
         ].map((item) => (
           <span key={item} className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-orange-500" />
@@ -349,7 +349,7 @@ const StatsStrip = () => (
       {stats.map((s) => (
         <div key={s.label} className="space-y-2">
           <p className="text-4xl font-bold text-white">{s.value}</p>
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-gray-400">
+          <p className="text-sm font-medium text-gray-300">
             {s.label}
           </p>
         </div>
@@ -363,7 +363,7 @@ const FeaturesSection = () => (
   <section id="features" className="bg-white py-16 sm:py-24">
     <div className="mx-auto max-w-7xl px-4 sm:px-6">
       <div className="text-center">
-        <p className="text-xs font-semibold uppercase tracking-tight text-gray-500">
+        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
           Features
         </p>
         <h2 className="mt-3 text-3xl font-bold leading-[1.1] text-gray-900 sm:text-4xl">
@@ -406,7 +406,7 @@ const HowItWorksSection = () => (
   >
     <div className="mx-auto max-w-5xl px-4 sm:px-6">
       <div className="text-center">
-        <p className="text-xs font-semibold uppercase tracking-tight text-gray-500">
+        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
           Process
         </p>
         <h2 className="mt-3 text-3xl font-bold leading-[1.1] text-gray-900 sm:text-4xl">
@@ -439,7 +439,7 @@ const BuiltForSection = () => (
   <section id="built-for" className="bg-white py-16 sm:py-24">
     <div className="mx-auto max-w-5xl px-4 sm:px-6">
       <div className="text-center">
-        <p className="text-xs font-semibold uppercase tracking-tight text-gray-500">
+        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
           Use Cases
         </p>
         <h2 className="mt-3 text-3xl font-bold leading-[1.1] text-gray-900 sm:text-4xl">
@@ -472,7 +472,7 @@ const BuiltForSection = () => (
               {u.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="rounded-full bg-gray-100 border border-gray-200 px-3 py-1.5 text-xs font-semibold uppercase tracking-tight text-gray-700"
+                  className="rounded-full bg-gray-100 border border-gray-200 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-gray-700"
                 >
                   {tag}
                 </span>
@@ -493,7 +493,7 @@ const PricingSection = () => (
   >
     <div className="mx-auto max-w-7xl px-4 sm:px-6">
       <div className="text-center">
-        <p className="text-xs font-semibold uppercase tracking-tight text-gray-500">
+        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
           Pricing
         </p>
         <h2 className="mt-3 text-3xl font-bold leading-[1.1] text-gray-900 sm:text-4xl">
@@ -515,13 +515,13 @@ const PricingSection = () => (
             }`}
           >
             {plan.highlight && (
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-orange-500 px-4 py-1.5 text-xs font-semibold uppercase tracking-tight text-white shadow-lg">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-orange-500 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-white shadow-lg">
                 Most Popular
               </div>
             )}
 
             <p
-              className={`text-xs font-semibold uppercase tracking-tight ${plan.highlight ? "text-gray-400" : "text-gray-500"}`}
+              className={`text-xs font-semibold uppercase tracking-wider ${plan.highlight ? "text-gray-300" : "text-gray-600"}`}
             >
               {plan.name}
             </p>
@@ -534,14 +534,14 @@ const PricingSection = () => (
               </span>
               {plan.per && (
                 <span
-                  className={`text-sm mb-1 ${plan.highlight ? "text-gray-400" : "text-gray-500"}`}
+                  className={`text-sm mb-1 ${plan.highlight ? "text-gray-300" : "text-gray-600"}`}
                 >
                   {plan.per}
                 </span>
               )}
             </div>
             <p
-              className={`mt-3 text-sm ${plan.highlight ? "text-gray-400" : "text-gray-500"}`}
+              className={`mt-3 text-sm ${plan.highlight ? "text-gray-300" : "text-gray-600"}`}
             >
               {plan.desc}
             </p>
@@ -564,7 +564,7 @@ const PricingSection = () => (
 
             <Link
               to="/register"
-              className={`mt-10 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold uppercase tracking-tight transition-all ${
+              className={`mt-10 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold transition-all ${
                 plan.highlight
                   ? "bg-white text-gray-900 shadow-xl hover:bg-gray-100"
                   : "bg-gray-900 text-white shadow-xl hover:bg-black hover:shadow-2xl"
@@ -605,7 +605,7 @@ const CTASection = ({ isAuth }) => (
         {isAuth ? (
           <Link
             to="/dashboard"
-            className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-8 py-4 text-sm font-semibold uppercase tracking-tight text-gray-900 shadow-xl transition-all hover:shadow-2xl"
+            className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-8 py-4 text-sm font-semibold text-gray-900 shadow-xl transition-all hover:shadow-2xl"
           >
             Dashboard
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-500">
@@ -615,7 +615,7 @@ const CTASection = ({ isAuth }) => (
         ) : (
           <Link
             to="/register"
-            className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-8 py-4 text-sm font-semibold uppercase tracking-tight text-gray-900 shadow-xl transition-all hover:shadow-2xl"
+            className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-8 py-4 text-sm font-semibold text-gray-900 shadow-xl transition-all hover:shadow-2xl"
           >
             Get Started Free
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-500">
@@ -627,9 +627,9 @@ const CTASection = ({ isAuth }) => (
 
       <div className="mt-8 flex flex-wrap items-center justify-center gap-4 text-xs font-medium text-gray-800">
         {[
-          "No credit card required",
-          "Free plan available",
-          "5‑minute setup",
+          "Free for candidates",
+          "Separate admin, recruiter & candidate views",
+          "Works on any device",
         ].map((item) => (
           <span key={item} className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-gray-900" />
@@ -664,7 +664,7 @@ const Footer = () => (
 
         {/* Product links – 4 cols */}
         <div className="md:col-span-4">
-          <p className="mb-4 text-xs font-semibold uppercase tracking-tight text-gray-500">
+          <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-gray-500">
             Product
           </p>
           <ul className="space-y-3 text-sm text-gray-600">
@@ -705,7 +705,7 @@ const Footer = () => (
 
         {/* Account links – 3 cols */}
         <div className="md:col-span-3">
-          <p className="mb-4 text-xs font-semibold uppercase tracking-tight text-gray-500">
+          <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-gray-500">
             Account
           </p>
           <ul className="space-y-3 text-sm text-gray-600">
