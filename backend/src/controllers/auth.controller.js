@@ -7,10 +7,15 @@ const isProd = process.env.NODE_ENV === "production";
 
 // In production the frontend and backend live on different domains,
 // so the auth cookie must be SameSite=None; Secure to be sent cross-site.
+// The website and API are served from one address, so a normal "lax" cookie works
+// and isn't blocked by browsers. If you host the website on a different domain,
+// set COOKIE_SAMESITE=none (requires HTTPS).
+const SAME_SITE = (process.env.COOKIE_SAMESITE || "lax").toLowerCase();
+
 const BASE_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: isProd,
-  sameSite: isProd ? "none" : "lax",
+  secure: isProd || SAME_SITE === "none",
+  sameSite: SAME_SITE,
 };
 
 const COOKIE_OPTIONS = {

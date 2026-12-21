@@ -4,6 +4,9 @@ import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { config } from "dotenv";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 config();
 
@@ -20,6 +23,12 @@ import employmentRouter from "./routes/employment.routes.js";
 
 const app = express();
 const PORT = process.env.PORT || 8000;
+
+// The built React app (frontend/dist). When it exists, this server also serves
+// the website, so the site and the API share one address (no CORS, first-party cookies).
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CLIENT_DIST = path.resolve(__dirname, "../../frontend/dist");
+const SERVE_CLIENT = fs.existsSync(path.join(CLIENT_DIST, "index.html"));
 
 app.set("trust proxy", 1);
 
@@ -98,13 +107,15 @@ const loginLimiter = rateLimit({
 
 app.get("/health", (req, res) => res.status(200).json({ status: "ok" }));
 
-app.get("/", (req, res) => {
-  res.status(200).json({
-    success: true,
-    status: "OK",
-    message: "Recruitment server is running.",
+if (!SERVE_CLIENT) {
+  app.get("/", (req, res) => {
+    res.status(200).json({
+      success: true,
+      status: "OK",
+      message: "Recruitment server is running.",
+    });
   });
-});
+}
 
 app.get("/api/v1", (req, res) => {
   res.status(200).json({
@@ -125,6 +136,30 @@ app.use("/api/v1/hiring-history", hiringHistoryRoutes);
 app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/job-applications", jobApplicationRoutes);
 app.use("/api/v1/employment", employmentRouter);
+
+// Unknown API routes → JSON 404
+app.use("/api", (req, res) => {
+  res.status(404).json({ success: false, message: "Route not found" });
+});
+
+if (SERVE_CLIENT) {
+  // Hashed build assets can be cached for a long time; index.html must not be.
+  app.use(
+    express.static(CLIENT_DIST, {
+      index: false,
+      setHeaders: (res, filePath) => {
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        }
+      },
+    })
+  );
+  // Any other GET is a page in the React app (e.g. /dashboard) → send index.html
+  app.get(/.*/, (req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
+    res.sendFile(path.join(CLIENT_DIST, "index.html"));
+  });
+}
 
 app.use((req, res) => {
   res.status(404).json({
@@ -148,6 +183,7 @@ const startServer = async () => {
 
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
+      if (SERVE_CLIENT) console.log("Serving website from frontend/dist");
     });
   } catch (error) {
     console.error("Server startup failed:", error.message);

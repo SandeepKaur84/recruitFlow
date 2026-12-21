@@ -36,10 +36,14 @@ npm run dev               # http://localhost:5173
 
 ## Deploy on Render
 
-1. Create a free **MongoDB Atlas** cluster. Copy its connection string and, under Network Access, allow `0.0.0.0/0`.
-2. In Render, go to **New + → Blueprint**, choose this repo, and Render reads `render.yaml`.
-3. Fill in the environment variables:
-   - `recruitflow-api`: `MONGO_URI`, `ADMIN_EMAIL`, `ADMIN_PASS`, `CLIENT_URL` = the static site URL (e.g. `https://recruitflow-web.onrender.com`)
-   - `recruitflow-web`: `VITE_API_URL` = the API URL + `/api/v1` (e.g. `https://recruitflow-api.onrender.com/api/v1`)
-4. To load demo data into Atlas, run this once from your machine:
-   `cd backend && MONGO_URI="<atlas-uri>" npm run seed`
+The backend serves the built website, so everything runs as **one free web service at one address**.
+You don't need to set any URLs, and login cookies work in every browser.
+
+1. Create a free **MongoDB Atlas** cluster. Copy its connection string (`mongodb+srv://...`) and, under **Network Access**, allow `0.0.0.0/0`.
+2. In Render, go to **New + → Blueprint** and pick this repo. Render reads `render.yaml`, which defines one service on the **Free** plan.
+3. Fill in `MONGO_URI`, `ADMIN_EMAIL` and `ADMIN_PASS`, then deploy.
+4. Open the service's URL. The website and the API (`/api/v1`) are both there.
+5. Optional, to load demo data into Atlas: run this once from your machine:
+   `cd backend && MONGO_URI="<atlas-uri>" npm run seed` (this wipes that database first)
+
+Note: free Render services sleep after about 15 minutes idle, so the first visit afterwards takes up to a minute.
