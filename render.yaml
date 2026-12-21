@@ -3,7 +3,7 @@
 # In Render: New + -> Blueprint -> pick this repo. Fill in the "sync: false" values when asked.
 services:
   - type: web
-    name: recruitflow-api
+    name: recruitflow
     runtime: node
     plan: free           # without this, Render defaults to a paid plan and asks for a card
     buildCommand: npm ci --prefix frontend --include=dev && npm run build --prefix frontend && npm ci --prefix backend
